@@ -1,0 +1,51 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Haze <patches@haze.invalid>
+Date: Sat, 28 Nov 2026 20:27:10 +0100
+Subject: [PATCH] Pack Haze's UI strings into the locale paks
+
+Why: CLAUDE.md keeps Haze's UI strings in its own GRD (IDS_HAZE_*), in English
+and German. That GRD needs a resource ID range of its own in resource_ids.spec
+and its per-locale paks need to go into the locale paks, which is all this
+does; the strings themselves are in //haze/app.
+Security-relevant: no
+Area: core
+---
+ chrome/chrome_repack_locales.gni     | 2 ++
+ tools/gritsettings/resource_ids.spec | 4 ++++
+ 2 files changed, 6 insertions(+)
+
+diff --git a/chrome/chrome_repack_locales.gni b/chrome/chrome_repack_locales.gni
+index 226c91d..3ff3260 100644
+--- a/chrome/chrome_repack_locales.gni
++++ b/chrome/chrome_repack_locales.gni
+@@ -36,6 +36,7 @@ template("chrome_repack_locales") {
+       "${root_gen_dir}/third_party/blink/public/strings/permission_element_strings_",
+       "${root_gen_dir}/device/bluetooth/strings/bluetooth_strings_",
+       "${root_gen_dir}/device/fido/strings/fido_strings_",
++      "${root_gen_dir}/haze/app/haze_strings_",
+       "${root_gen_dir}/services/strings/services_strings_",
+       "${root_gen_dir}/third_party/libaddressinput/address_input_strings_",
+       "${root_gen_dir}/ui/strings/app_locale_settings_",
+@@ -59,6 +60,7 @@ template("chrome_repack_locales") {
+       "//components/strings:privacy_sandbox_strings",
+       "//device/bluetooth/strings",
+       "//device/fido/strings",
++      "//haze/app:haze_strings",
+       "//services/strings",
+       "//third_party/blink/public/strings",
+       "//third_party/blink/public/strings:permission_element_strings",
+diff --git a/tools/gritsettings/resource_ids.spec b/tools/gritsettings/resource_ids.spec
+index 3d8a324..3d5e785 100644
+--- a/tools/gritsettings/resource_ids.spec
++++ b/tools/gritsettings/resource_ids.spec
+@@ -1803,6 +1803,10 @@
+     "includes": [10140],
+   },
+ 
++  "haze/app/haze_strings.grd": {
++    "messages": [10240],
++  },
++
+   "<(SHARED_INTERMEDIATE_DIR)/THIS_IS_A_PLACEHOLDER.grd": {
+     "META": {"sizes": {"includes": [800]}},
+     "includes": [12000],

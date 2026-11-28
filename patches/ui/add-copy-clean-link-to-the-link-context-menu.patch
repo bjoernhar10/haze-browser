@@ -1,0 +1,113 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Haze <patches@haze.invalid>
+Date: Sat, 28 Nov 2026 20:28:49 +0100
+Subject: [PATCH] Add "Copy clean link" to the link context menu
+
+Why: Next to "Copy link address", Haze offers to copy a link without its
+tracking parameters, for links the user shares rather than opens. The patch
+adds the command ID, the menu item, its enabled state and the copy, and counts
+it as a link copy for the context menu's UMA bookkeeping, which would otherwise
+hit NOTREACHED on an unknown command. When to show it and what to copy live in
+//haze/browser/tracking_params.
+Security-relevant: no
+Area: ui
+---
+ chrome/app/chrome_command_ids.h                        |  1 +
+ chrome/browser/DEPS                                    |  1 +
+ chrome/browser/renderer_context_menu/BUILD.gn          |  2 ++
+ .../renderer_context_menu/render_view_context_menu.cc  | 17 ++++++++++
+ 4 files changed, 21 insertions(+)
+
+diff --git a/chrome/app/chrome_command_ids.h b/chrome/app/chrome_command_ids.h
+index ca3a927..a8dd748 100644
+--- a/chrome/app/chrome_command_ids.h
++++ b/chrome/app/chrome_command_ids.h
+@@ -321,6 +321,7 @@
+ #define IDC_CONTENT_CONTEXT_OPENLINKSPLITVIEW 50111
+ #define IDC_CONTENT_CONTEXT_ADD_LINK_TO_READING_LIST 50112
+ #define IDC_CONTENT_CONTEXT_OPENLINK_ISOLATED 50113
++#define IDC_HAZE_CONTENT_CONTEXT_COPYCLEANLINK 50114
+ // Image items.
+ #define IDC_CONTENT_CONTEXT_SAVEIMAGEAS 50120
+ #define IDC_CONTENT_CONTEXT_COPYIMAGELOCATION 50121
+diff --git a/chrome/browser/DEPS b/chrome/browser/DEPS
+index 7060669..6e8a516 100644
+--- a/chrome/browser/DEPS
++++ b/chrome/browser/DEPS
+@@ -454,6 +454,7 @@ include_rules = [
+   "+extensions/grit",
+   "+extensions/test",
+   "+google_apis",
++  "+haze/app/grit/haze_strings.h",
+   "+haze/browser/tracking_params",
+   "+media/media_buildflags.h",
+   "+media/audio", # For media audio hang monitor.
+diff --git a/chrome/browser/renderer_context_menu/BUILD.gn b/chrome/browser/renderer_context_menu/BUILD.gn
+index fe5a6b1..f1f2b24 100644
+--- a/chrome/browser/renderer_context_menu/BUILD.gn
++++ b/chrome/browser/renderer_context_menu/BUILD.gn
+@@ -188,6 +188,8 @@ source_set("impl") {
+       "//components/shared_highlighting/core/common",
+       "//components/spellcheck/browser",
+       "//components/user_prefs",
++      "//haze/app:haze_strings",
++      "//haze/browser/tracking_params",
+       "//mojo/public/cpp/bindings",
+       "//pdf:features",
+       "//services/metrics/public/cpp:metrics_cpp",
+diff --git a/chrome/browser/renderer_context_menu/render_view_context_menu.cc b/chrome/browser/renderer_context_menu/render_view_context_menu.cc
+index 9768541..97870cf 100644
+--- a/chrome/browser/renderer_context_menu/render_view_context_menu.cc
++++ b/chrome/browser/renderer_context_menu/render_view_context_menu.cc
+@@ -255,6 +255,8 @@
+ #include "content/public/common/url_constants.h"
+ #include "content/public/common/url_utils.h"
+ #include "extensions/buildflags/buildflags.h"
++#include "haze/app/grit/haze_strings.h"
++#include "haze/browser/tracking_params/copy_clean_link.h"
+ #include "media/base/media_switches.h"
+ #include "mojo/public/cpp/bindings/associated_remote.h"
+ #include "net/base/network_anonymization_key.h"
+@@ -787,6 +789,10 @@ int CollapseCommandsForUMA(int id) {
+     return IDC_OPEN_LINK_IN_PROFILE_FIRST;
+   }
+ 
++  if (id == IDC_HAZE_CONTENT_CONTEXT_COPYCLEANLINK) {
++    return IDC_CONTENT_CONTEXT_COPYLINKLOCATION;
++  }
++
+   return id;
+ }
+ 
+@@ -2225,6 +2231,10 @@ void RenderViewContextMenu::AppendCopyLinkLocationItem() {
+                                   params_.link_url.SchemeIs(url::kMailToScheme)
+                                       ? IDS_CONTENT_CONTEXT_COPYEMAILADDRESS
+                                       : IDS_CONTENT_CONTEXT_COPYLINKLOCATION);
++  if (haze::tracking_params::ShouldOfferCopyCleanLink(params_.link_url)) {
++    menu_model_.AddItemWithStringId(IDC_HAZE_CONTENT_CONTEXT_COPYCLEANLINK,
++                                    IDS_HAZE_CONTENT_CONTEXT_COPY_CLEAN_LINK);
++  }
+   if (features::IsMenuSimplificationEnabled() && !params_.has_image_contents) {
+     menu_model_.AddItemWithStringIdAndIcon(
+         IDC_CONTENT_CONTEXT_ADD_LINK_TO_READING_LIST,
+@@ -3614,6 +3624,7 @@ bool RenderViewContextMenu::IsCommandIdEnabled(int id) const {
+              IsOpenLinkAllowedByDlp(params_.link_url);
+ 
+     case IDC_CONTENT_CONTEXT_COPYLINKLOCATION:
++    case IDC_HAZE_CONTENT_CONTEXT_COPYCLEANLINK:
+       return params_.unfiltered_link_url.is_valid();
+ 
+     case IDC_CONTENT_CONTEXT_ADD_LINK_TO_READING_LIST:
+@@ -4017,6 +4028,12 @@ void RenderViewContextMenu::ExecuteCommand(int id, int event_flags) {
+       WriteURLToClipboard(params_.unfiltered_link_url, id);
+       break;
+ 
++    case IDC_HAZE_CONTENT_CONTEXT_COPYCLEANLINK:
++      WriteURLToClipboard(haze::tracking_params::CleanLinkForClipboard(
++                              params_.unfiltered_link_url),
++                          id);
++      break;
++
+     case IDC_CONTENT_CONTEXT_ADD_LINK_TO_READING_LIST: {
+       ReadingListModel* model =
+           ReadingListModelFactory::GetForBrowserContext(browser_context_);

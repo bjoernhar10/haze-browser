@@ -9,7 +9,11 @@ import("//testing/test.gni")
 # much Haze grows. Code that a Chromium file calls into directly is also a dep
 # of that file's target, which is what lets it include the header.
 group("haze") {
-  deps = [ "//haze/components/default_prefs" ]
+  deps = [
+    "//haze/app:haze_strings",
+    "//haze/browser/tracking_params",
+    "//haze/components/prefs",
+  ]
 }
 
 test("haze_unittests") {
@@ -17,5 +21,6 @@ test("haze_unittests") {
     "//base/test:run_all_unittests",
     "//haze/browser:unit_tests",
     "//haze/components/default_prefs:unit_tests",
+    "//haze/components/tracking_params:unit_tests",
   ]
 }

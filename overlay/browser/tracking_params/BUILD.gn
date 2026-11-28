@@ -1,0 +1,22 @@
+# Copyright 2026 The Haze Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+source_set("tracking_params") {
+  sources = [
+    "copy_clean_link.cc",
+    "copy_clean_link.h",
+    "tracking_params_navigation_throttle.cc",
+    "tracking_params_navigation_throttle.h",
+  ]
+  public_deps = [ "//content/public/browser" ]
+  deps = [
+    "//base",
+    "//components/prefs",
+    "//components/user_prefs",
+    "//haze/common:features",
+    "//haze/components/tracking_params",
+    "//ui/base",
+    "//url",
+  ]
+}

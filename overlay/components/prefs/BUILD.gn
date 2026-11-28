@@ -1,0 +1,15 @@
+# Copyright 2026 The Haze Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+source_set("prefs") {
+  sources = [
+    "haze_prefs.cc",
+    "haze_prefs.h",
+  ]
+  deps = [
+    "//components/pref_registry",
+    "//haze/components/default_prefs",
+    "//haze/components/tracking_params",
+  ]
+}

@@ -2,6 +2,80 @@
 
 One entry per step: what is new, and how to test it.
 
+## Step 10 — Tracking parameters (2026-11-28)
+
+**What's new**
+
+- `overlay/components/tracking_params/` (no UI deps): `tracking_params.list`,
+  the only place the parameter list lives, with its source in the file:
+  Brave's list from brave-core v1.73.97 (commit `7e1cc6e`,
+  `components/query_filter/utils.cc`, MPL-2.0), 57 names, plus `utm_*`,
+  `igshid` and `_hsmi`. Brave deliberately leaves `utm_*` alone and strips
+  `igshid` only on instagram.com; Haze strips all three everywhere, as this
+  step asks. `gen_tracking_params.py` turns the list into a sorted C++ table
+  at build time and rejects duplicates and malformed names.
+- `StripTrackingParameters(GURL)`: http(s) only, query only. Names are
+  compared after percent-decoding, so `utm%5Fsource` counts; an encoded `=`
+  or `&` stays part of the name, as it does for the server. Every remaining
+  parameter keeps its exact bytes and order; the fragment stays; a query left
+  empty loses its `?`. Matching is case-sensitive.
+- `TrackingParamsNavigationThrottle` (`overlay/browser/tracking_params/`):
+  primary main frame, GET only, not for reloads, history or session restore.
+  A throttle cannot rewrite a URL, so it cancels the navigation before the
+  request goes out (and on a redirect, before following it) and starts the
+  same navigation with the clean URL: same frame, referrer, initiator,
+  transition and user gesture.
+- "Copy clean link" / "Bereinigten Link kopieren" next to "Copy link address"
+  for web links. It works whatever the pref says, as it is an explicit
+  request.
+- `haze.tracking_params.strip_enabled` (default on) turns stripping off; no
+  settings UI yet. Feature `HazeStripTrackingParameters` in
+  `overlay/common/haze_features.h`, the first `kHaze*` feature.
+- First Haze GRD: `overlay/app/haze_strings.grd` with a German `.xtb`;
+  other locales fall back to English instead of a pseudo-translation.
+- Patches: the throttle hook (one call next to the other main-frame
+  throttles), the strings in the locale paks and in `resource_ids.spec`, and
+  the context menu entry. The pref hook from step 9 now registers Haze's own
+  prefs too (`haze::RegisterProfilePrefs`); folded into that patch.
+- The context menu counts every command for UMA and hits `NOTREACHED()` on
+  an unknown one, so the new command is counted as a link copy. Without that,
+  clicking it would have crashed the browser.
+
+**Verified on Linux**
+
+| Check | Result |
+|---|---|
+| `haze_unittests --gtest_filter=Haze*` | 28/28 pass (15 URL cleaning, 2 pref, 11 from step 9) |
+| Typed `…/page?utm_source=x&id=1&gclid=y#frag` | lands on `…/page?id=1#frag`; the server only ever saw `/page?id=1` |
+| Link click to `…?utm_source=…&id=7&fbclid=…#section` | `…/target?id=7#section`; server saw `/target?id=7` |
+| Redirect to `/dest?gclid=1&b=2` | `/dest?b=2`; server never saw `gclid` |
+| iframe with `utm_medium` | untouched (top level only) |
+| `?q=fbclid` (a value, not a name) | untouched |
+| Pref set to false in an existing profile | every parameter kept, pref still false after the run |
+| Context menu, driven through AT-SPI | "Copy clean link" copies `…/target?id=7#section`, "Copy link address" the original; German label correct |
+| `scripts/netcheck.sh` | zero requests |
+| `patch.sh export` / `check` | no diff / 20 patches apply |
+
+Build: 17,434 edges, because a new entry in `resource_ids.spec` regenerates
+every grit ID header. Later Haze strings go into the same GRD and do not
+repeat that.
+
+**How to test**
+
+```sh
+HAZE_JOBS=5 scripts/build.sh dev chrome haze_unittests
+build/src/out/Dev/haze_unittests --gtest_filter='HazeUrlCleaner*:HazeTrackingParams*'
+# then open any link with ?utm_source=... and watch the address bar
+```
+
+**Noticed, not done here:** the link menu still offers "Get image
+descriptions from Google", a Google service.
+
+**Platform coverage**
+
+Linux only. The code is shared; the context menu on macOS uses the same
+`RenderViewContextMenu`, and nothing here is platform-specific.
+
 ## Step 9 — Privacy defaults (2026-11-27)
 
 **What's new** (7 patches, `patches/privacy/` and one in `core/`)

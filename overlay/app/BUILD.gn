@@ -1,0 +1,13 @@
+# Copyright 2026 The Haze Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+import("//tools/grit/grit_rule.gni")
+
+# Haze's UI strings (IDS_HAZE_*). chrome/chrome_repack_locales.gni packs the
+# per-locale paks into Chromium's locale paks.
+grit_strings("haze_strings") {
+  source = "haze_strings.grd"
+  inputs = [ "resources/haze_strings_de.xtb" ]
+  outputs = [ "grit/haze_strings.h" ]
+}

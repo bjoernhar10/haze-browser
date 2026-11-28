@@ -1,0 +1,44 @@
+# Copyright 2026 The Haze Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+# The list of parameters lives in tracking_params.list only; this turns it into
+# the C++ table url_cleaner.cc searches.
+action("tracking_params_data") {
+  script = "gen_tracking_params.py"
+  inputs = [ "tracking_params.list" ]
+  outputs = [ "$target_gen_dir/tracking_params_data.h" ]
+  args = [
+    rebase_path(inputs[0], root_build_dir),
+    rebase_path(outputs[0], root_build_dir),
+  ]
+}
+
+source_set("tracking_params") {
+  sources = [
+    "prefs.cc",
+    "prefs.h",
+    "url_cleaner.cc",
+    "url_cleaner.h",
+  ]
+  public_deps = [ "//url" ]
+  deps = [
+    ":tracking_params_data",
+    "//base",
+    "//components/prefs",
+  ]
+}
+
+source_set("unit_tests") {
+  testonly = true
+  sources = [
+    "prefs_unittest.cc",
+    "url_cleaner_unittest.cc",
+  ]
+  deps = [
+    ":tracking_params",
+    "//components/prefs:test_support",
+    "//testing/gtest",
+    "//url",
+  ]
+}

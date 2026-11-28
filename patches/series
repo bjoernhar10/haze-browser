@@ -9,9 +9,12 @@ core/give-haze-its-own-install-identity-on-windows.patch
 core/name-the-windows-executable-haze-exe.patch
 core/use-a-placeholder-haze-icon-instead-of-chromiums-logo.patch
 core/let-hazes-code-use-blinks-public-common-headers.patch
-privacy/apply-hazes-profile-pref-defaults-after-chromium-registers-i.patch
+privacy/register-hazes-profile-prefs-after-chromium-registers-its-ow.patch
 privacy/turn-on-global-privacy-control.patch
 privacy/turn-off-and-hide-the-ai-features.patch
 privacy/turn-off-the-privacy-sandbox-ad-apis-that-pages-can-still-re.patch
 privacy/make-duckduckgo-the-default-search-engine.patch
 privacy/upgrade-dns-to-dns-over-https-automatically.patch
+privacy/add-hazes-tracking-parameter-throttle-to-main-frame-navigati.patch
+core/pack-hazes-ui-strings-into-the-locale-paks.patch
+ui/add-copy-clean-link-to-the-link-context-menu.patch

@@ -1,0 +1,64 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Haze <patches@haze.invalid>
+Date: Sat, 28 Nov 2026 20:25:55 +0100
+Subject: [PATCH] Add Haze's tracking parameter throttle to main frame
+ navigations
+
+Why: Haze strips tracking parameters from top-level navigations before the
+request goes out. Chromium creates its navigation throttles in one function;
+this adds one call there, next to the other main-frame throttles, and the
+throttle, its parameter list and the URL cleaning live in //haze.
+Security-relevant: no
+Area: privacy
+---
+ chrome/browser/BUILD.gn                                       | 1 +
+ chrome/browser/DEPS                                           | 1 +
+ .../chrome_content_browser_client_navigation_throttles.cc     | 4 ++++
+ 3 files changed, 6 insertions(+)
+
+diff --git a/chrome/browser/BUILD.gn b/chrome/browser/BUILD.gn
+index dbe95b8..df22dcd 100644
+--- a/chrome/browser/BUILD.gn
++++ b/chrome/browser/BUILD.gn
+@@ -1437,6 +1437,7 @@ source_set("core") {
+     "//components/webui/chrome_urls",
+     "//device/base",
+     "//device/gamepad/public/cpp:switches",
++    "//haze/browser/tracking_params",
+     "//media/capture:capture_switches",
+     "//media/midi",
+     "//media/webrtc",
+diff --git a/chrome/browser/DEPS b/chrome/browser/DEPS
+index bc37770..7060669 100644
+--- a/chrome/browser/DEPS
++++ b/chrome/browser/DEPS
+@@ -454,6 +454,7 @@ include_rules = [
+   "+extensions/grit",
+   "+extensions/test",
+   "+google_apis",
++  "+haze/browser/tracking_params",
+   "+media/media_buildflags.h",
+   "+media/audio", # For media audio hang monitor.
+   "+media/base",  # For media switches
+diff --git a/chrome/browser/chrome_content_browser_client_navigation_throttles.cc b/chrome/browser/chrome_content_browser_client_navigation_throttles.cc
+index 7bebfa4..6b37f89 100644
+--- a/chrome/browser/chrome_content_browser_client_navigation_throttles.cc
++++ b/chrome/browser/chrome_content_browser_client_navigation_throttles.cc
+@@ -81,6 +81,7 @@
+ #include "content/public/common/content_switches.h"
+ #include "extensions/buildflags/buildflags.h"
+ #include "extensions/common/extension_features.h"
++#include "haze/browser/tracking_params/tracking_params_navigation_throttle.h"
+ #include "pdf/buildflags.h"
+ #include "services/network/public/mojom/referrer_policy.mojom.h"
+ #include "third_party/blink/public/common/features.h"
+@@ -306,6 +307,9 @@ void CreateAndAddChromeThrottlesForNavigation(
+       registry.AddThrottle(std::move(throttle));
+     }
+ 
++    haze::tracking_params::TrackingParamsNavigationThrottle::MaybeCreateAndAdd(
++        registry);
++
+ #if BUILDFLAG(IS_ANDROID)
+     CrossDeviceSigninFlowNavigationThrottle::MaybeCreateAndAdd(registry);
+ #endif  // BUILDFLAG(IS_ANDROID)
