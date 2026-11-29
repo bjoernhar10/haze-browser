@@ -77,8 +77,8 @@ machine here and a full build blocks the laptop for most of a day.
     LICENSE files). `ci.sh unpack` makes those in a second pass.
 - `resume_run` and `resume_artifact` (manual runs, one platform) continue
   from a tree an earlier run left, so a fix after a hand-over does not cost
-  the hours already built. After stage 1, Linux and macOS were at about
-  45 % of the dev build, Windows at 55 %.
+  the hours already built. After stage 1, Linux was at 67 % of the dev
+  build, Windows at 55 %, macOS at 45 %.
 
 **How to test**
 
