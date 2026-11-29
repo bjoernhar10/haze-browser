@@ -202,6 +202,9 @@ function Sync-Overlay {
 # Same as haze_src_git_settings and haze_exclude_generated in lib.sh. The
 # exclude list is shared through scripts\src_git_exclude.
 function Initialize-SrcGit {
+  # CI drops the baseline repo once the patches are applied; without this
+  # check, git would walk up and configure the Haze checkout instead.
+  if (-not (Test-Path -LiteralPath (Join-Path $SrcDir '.git'))) { return }
   Invoke-Native git @('-C', $SrcDir, 'config', 'core.autocrlf', 'false')
   Invoke-Native git @('-C', $SrcDir, 'config', 'core.eol', 'lf')
   Invoke-Native git @('-C', $SrcDir, 'config', 'core.longpaths', 'true')
@@ -380,10 +383,26 @@ function Invoke-GnGen {
   }
 }
 
+# HAZE_BUILD_DEADLINE works as in build.sh: ninja stops cleanly at that Unix
+# time and the script exits 75, so the next CI job can resume the build.
 function Invoke-Ninja {
   $jobs = $env:HAZE_JOBS ? $env:HAZE_JOBS : [Environment]::ProcessorCount
   Write-Step "ninja: $($Targets -join ' ')"
-  Invoke-Native $Ninja (@('-C', $OutDir, '-j', "$jobs") + $Targets)
+  $ninjaArgs = @('-C', $OutDir, '-j', "$jobs") + $Targets
+  if (-not $env:HAZE_BUILD_DEADLINE) {
+    Invoke-Native $Ninja $ninjaArgs
+    return $true
+  }
+  $runUntil = @('-I', (Join-Path $ScriptsDir 'run_until.py'), $env:HAZE_BUILD_DEADLINE, '--', $Ninja)
+  Write-Log "+ $Python $(($runUntil + $ninjaArgs) -join ' ')"
+  & $Python @runUntil @ninjaArgs 2>&1 | ForEach-Object {
+    $text = "$_"
+    Write-Host $text
+    Write-Log $text
+  }
+  if ($LASTEXITCODE -eq 75) { return $false }
+  if ($LASTEXITCODE -ne 0) { Stop-Haze "ninja failed (exit $LASTEXITCODE)" }
+  return $true
 }
 
 # --- Main -------------------------------------------------------------------
@@ -406,9 +425,13 @@ function Main {
   Install-Toolchain
   Write-Args
   Invoke-GnGen
-  Invoke-Ninja
+  $finished = Invoke-Ninja
 
   $elapsed = (Get-Date) - $started
+  if (-not $finished) {
+    Write-HazeWarning ("deadline reached after {0}h {1:00}m; run the build again to resume" -f [int][math]::Floor($elapsed.TotalHours), $elapsed.Minutes)
+    exit 75
+  }
   Write-Step ("build $Config done in {0}h {1:00}m {2:00}s" -f [int][math]::Floor($elapsed.TotalHours), $elapsed.Minutes, $elapsed.Seconds)
   Write-Info "output $OutDir"
 }

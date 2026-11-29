@@ -1,0 +1,239 @@
+# Copyright 2026 The Haze Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+#
+# One stage of a Haze build on one platform; build.yml chains these.
+#
+# A GitHub job may run for six hours, and Chromium takes longer than that on
+# a hosted runner. So every stage builds until HAZE_BUILD_DEADLINE, ninja
+# stops cleanly, and the whole build/ tree goes to the next stage as an
+# artifact. The stage in which ninja finishes runs the tests and uploads the
+# browser; the stages after it are skipped.
+
+name: Build stage
+
+on:
+  workflow_call:
+    inputs:
+      platform:
+        description: linux, win or mac
+        type: string
+        required: true
+      runner:
+        type: string
+        required: true
+      config:
+        description: dev or release
+        type: string
+        required: true
+      stage:
+        type: number
+        required: true
+      last:
+        description: The last stage fails instead of handing on.
+        type: boolean
+        default: false
+    outputs:
+      done:
+        description: "'true' once ninja finished and the checks passed"
+        value: ${{ jobs.stage.outputs.done }}
+
+permissions:
+  contents: read
+
+jobs:
+  stage:
+    name: ${{ inputs.platform }} ${{ inputs.config }} ${{ inputs.stage }}
+    runs-on: ${{ inputs.runner }}
+    # Five hours of building plus packing and uploading the tree, under
+    # GitHub's six-hour limit.
+    timeout-minutes: 355
+    outputs:
+      done: ${{ steps.build.outputs.done }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      HAZE_CONFIG: ${{ inputs.config }}
+      NO_COLOR: '1'
+    steps:
+      # Expressions cannot do arithmetic, so the neighbouring stage numbers
+      # come from the shell.
+      - name: Start the clock
+        id: clock
+        run: |
+          echo "HAZE_BUILD_DEADLINE=$(( $(date +%s) + 300 * 60 ))" >> "${GITHUB_ENV}"
+          echo "previous=$(( ${{ inputs.stage }} - 1 ))" >> "${GITHUB_OUTPUT}"
+
+      # Chromium's paths are longer than Windows' default limit of 260, and
+      # ungoogled-chromium has no .gitattributes, so the image's autocrlf would
+      # check its patches out with CRLF and they would no longer apply.
+      - name: Configure Git for Chromium
+        if: inputs.platform == 'win'
+        run: |
+          git config --system core.longpaths true
+          git config --global core.autocrlf false
+
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+          persist-credentials: false
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - name: Prepare the Linux runner
+        if: inputs.platform == 'linux'
+        run: |
+          # The image ships toolchains Haze never uses; Chromium needs the room.
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+            /opt/hostedtoolcache/CodeQL /usr/local/share/boost /usr/share/swift
+          sudo docker image prune --all --force > /dev/null
+          # The temporary disk is often larger than the one the workspace is on.
+          if [ "$(df --output=avail /mnt | tail -1)" -gt "$(df --output=avail . | tail -1)" ]; then
+            sudo mkdir -p /mnt/haze-build
+            sudo chown "$(id -u):$(id -g)" /mnt/haze-build
+            ln -s /mnt/haze-build build
+          fi
+          sudo apt-get update -q
+          sudo apt-get install -yq gperf rsync zstd xvfb x11-utils imagemagick
+          pipx install ninja
+          df -h . /mnt
+
+      - name: Prepare the macOS runner
+        if: inputs.platform == 'mac'
+        run: |
+          brew install ninja zstd
+          selected=$(xcode-select -p)
+          selected=${selected%/Contents/Developer}
+          echo "Xcode: ${selected}"
+          # Every other Xcode on the image is tens of gigabytes Chromium needs.
+          for xcode in /Applications/Xcode*.app; do
+            if [ "$(cd "${xcode}" && pwd -P)" != "$(cd "${selected}" && pwd -P)" ]; then
+              sudo rm -rf "${xcode}"
+            fi
+          done
+          sudo rm -rf /Library/Developer/CoreSimulator ~/Library/Developer/CoreSimulator ~/Library/Android
+          df -h .
+
+      - name: Prepare the Windows runner
+        if: inputs.platform == 'win'
+        shell: pwsh
+        run: |
+          # On-access scanning of hundreds of thousands of new files slows the
+          # build down severalfold, and this runner is thrown away afterwards.
+          try { Set-MpPreference -DisableRealtimeMonitoring $true } catch { Write-Host "Defender: $_" }
+          Get-PSDrive -PSProvider FileSystem | Format-Table Name, Used, Free
+
+      - name: Fetch and prepare the source
+        if: inputs.stage == 1
+        run: |
+          scripts/fetch.sh
+          scripts/prepare.sh
+          scripts/patch.sh apply
+          # The baseline repo is only for writing patches, which CI never
+          # does, and would add gigabytes to every hand-over.
+          rm -rf build/src/.git
+          df -h build/
+
+      - name: Download the tree from the previous stage
+        if: inputs.stage > 1
+        uses: actions/download-artifact@v8
+        with:
+          name: state-${{ inputs.platform }}-${{ inputs.config }}-${{ steps.clock.outputs.previous }}
+          path: ${{ runner.temp }}/state
+
+      - name: Unpack the tree
+        if: inputs.stage > 1
+        run: scripts/ci.sh unpack "${RUNNER_TEMP}/state/state.pack"
+
+      - name: Build
+        id: build
+        run: |
+          status=0
+          if [ "${{ inputs.platform }}" = win ]; then
+            pwsh -NoProfile -File scripts/build.ps1 "${HAZE_CONFIG}" chrome haze_unittests || status=$?
+          else
+            scripts/build.sh "${HAZE_CONFIG}" chrome haze_unittests || status=$?
+          fi
+          case "${status}" in
+            0) echo 'done=true' >> "${GITHUB_OUTPUT}" ;;
+            75)
+              echo 'done=false' >> "${GITHUB_OUTPUT}"
+              if [ "${{ inputs.last }}" = true ]; then
+                echo '::error::the build did not finish in the last stage; add stages in build.yml'
+                exit 1
+              fi
+              ;;
+            *) exit "${status}" ;;
+          esac
+
+      - name: Pack the tree for the next stage
+        if: steps.build.outputs.done == 'false'
+        run: scripts/ci.sh pack "${RUNNER_TEMP}/state.pack"
+
+      - name: Upload the tree
+        if: steps.build.outputs.done == 'false'
+        uses: actions/upload-artifact@v7
+        with:
+          name: state-${{ inputs.platform }}-${{ inputs.config }}-${{ inputs.stage }}
+          path: ${{ runner.temp }}/state.pack
+          archive: false
+          retention-days: 1
+          overwrite: true
+
+      - name: Unit tests
+        if: steps.build.outputs.done == 'true'
+        run: |
+          out=build/src/out/$([ "${HAZE_CONFIG}" = dev ] && echo Dev || echo Release)
+          if [ "${{ inputs.platform }}" = win ]; then
+            "${out}/haze_unittests.exe"
+          else
+            "${out}/haze_unittests"
+          fi
+
+      - name: Start Haze
+        if: steps.build.outputs.done == 'true'
+        run: |
+          shots="${RUNNER_TEMP}/checks"
+          case "${{ inputs.platform }}" in
+            linux) xvfb-run -a -s '-screen 0 1440x900x24' scripts/ci.sh smoke "${HAZE_CONFIG}" "${shots}" ;;
+            mac) scripts/ci.sh smoke "${HAZE_CONFIG}" "${shots}" ;;
+            win) pwsh -NoProfile -File scripts/ci_smoke.ps1 "${HAZE_CONFIG}" "${shots}" ;;
+          esac
+
+      - name: Network check
+        if: steps.build.outputs.done == 'true' && inputs.platform == 'linux'
+        run: |
+          status=0
+          xvfb-run -a -s '-screen 0 1440x900x24' scripts/netcheck.sh "${HAZE_CONFIG}" || status=$?
+          mkdir -p "${RUNNER_TEMP}/checks"
+          cp build/profiles/netcheck-*/report.txt "${RUNNER_TEMP}/checks/netcheck.txt" || true
+          exit "${status}"
+
+      - name: Bundle the browser
+        if: steps.build.outputs.done == 'true'
+        run: scripts/ci.sh bundle "${HAZE_CONFIG}" "${RUNNER_TEMP}/haze-${{ inputs.platform }}-${HAZE_CONFIG}.tar.gz"
+
+      - name: Upload the browser
+        if: steps.build.outputs.done == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: haze-${{ inputs.platform }}-${{ inputs.config }}.tar.gz
+          path: ${{ runner.temp }}/haze-${{ inputs.platform }}-${{ inputs.config }}.tar.gz
+          archive: false
+          retention-days: 14
+          overwrite: true
+
+      - name: Upload checks and logs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: checks-${{ inputs.platform }}-${{ inputs.config }}-${{ inputs.stage }}
+          path: |
+            ${{ runner.temp }}/checks/
+            build/logs/
+          retention-days: 14
+          overwrite: true
+          if-no-files-found: ignore

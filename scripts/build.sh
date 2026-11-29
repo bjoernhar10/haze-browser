@@ -50,6 +50,7 @@ CONFIG=''
 OUT_DIR=''
 FLAGS_FILE=''
 PLATFORM_FLAGS_FILE=''
+started=''
 
 main() {
   case "${1:-}" in
@@ -93,7 +94,6 @@ main() {
   # Keep the console output and write the same thing to the log.
   exec > >(tee -a "${log}") 2>&1
 
-  local started
   started=$(haze_now)
 
   haze_exclude_generated
@@ -440,10 +440,24 @@ generate() {
   haze_run "${HAZE_GN}" gen "${OUT_DIR}" --fail-on-unused-args
 }
 
+# HAZE_BUILD_DEADLINE (a Unix time) stops ninja cleanly at that time and exits
+# 75, so a CI job with a time limit can hand the tree to the next job, which
+# resumes the build. See .github/workflows/build.yml.
 compile() {
   haze_step "ninja: $*"
   cd "${HAZE_SRC_DIR}"
-  haze_run ninja -C "${OUT_DIR}" -j "$(haze_jobs)" "$@"
+  if [ -z "${HAZE_BUILD_DEADLINE:-}" ]; then
+    haze_run ninja -C "${OUT_DIR}" -j "$(haze_jobs)" "$@"
+    return 0
+  fi
+  local status=0
+  haze_run "${HAZE_PYTHON}" -I "${HAZE_SCRIPTS_DIR}/run_until.py" "${HAZE_BUILD_DEADLINE}" -- \
+    ninja -C "${OUT_DIR}" -j "$(haze_jobs)" "$@" || status=$?
+  if [ "${status}" -eq 75 ]; then
+    haze_warn "deadline reached after $(haze_elapsed "${started}"); run the build again to resume"
+    exit 75
+  fi
+  return "${status}"
 }
 
 main "$@"

@@ -1,0 +1,419 @@
+# Copyright 2026 The Haze Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+#
+# Builds Haze for Linux x64, Windows x64 and macOS arm64 on GitHub's hosted
+# runners, which are free for a public repository.
+#
+# A full Chromium build takes 15 to 30 hours on a hosted runner, and one job
+# may run for six. So each platform is a chain of stages (build-stage.yml):
+# a stage builds for five hours and hands the tree to the next one, and the
+# stage in which ninja finishes runs the checks and uploads the browser. The
+# stages after it are skipped. Actions has no loops, hence one job per stage.
+#
+# Runners:
+#   linux  ubuntu-24.04   4 cores, 16 GB
+#   win    windows-2025   4 cores, 16 GB, Visual Studio 2026
+#   mac    xcode-27       3 cores (Apple Silicon), 7 GB, Xcode 27
+#
+# Results, per platform, in the run's artifacts:
+#   haze-<platform>-<config>.tar.gz    the browser (out/<Config> without objects)
+#   checks-<platform>-<config>-<n>     test screenshot, netcheck report, logs
+
+name: Build
+
+on:
+  workflow_dispatch:
+    inputs:
+      config:
+        description: dev (component build, faster) or release (official build)
+        type: choice
+        options: [dev, release]
+        default: dev
+      platforms:
+        description: Platforms to build, comma-separated
+        type: string
+        default: linux,win,mac
+  push:
+    branches: [main]
+    paths:
+      - chromium_version.txt
+      - ungoogled-chromium
+      - patches/**
+      - overlay/**
+      - flags/**
+      - scripts/**
+      - .github/workflows/build.yml
+      - .github/workflows/build-stage.yml
+
+# One build per branch at a time. A push during a build does not cancel it,
+# or a day of building would be lost to every commit; GitHub keeps only the
+# newest waiting run, so the next build starts from the latest commit.
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+
+  linux-1:
+    if: contains(inputs.platforms || 'linux,win,mac', 'linux')
+    uses: ./.github/workflows/build-stage.yml
+    with:
+      platform: linux
+      runner: ubuntu-24.04
+      config: ${{ inputs.config || 'dev' }}
+      stage: 1
+
+  linux-2:
+    needs: linux-1
+    if: needs.linux-1.outputs.done == 'false'
+    uses: ./.github/workflows/build-stage.yml
+    with:
+      platform: linux
+      runner: ubuntu-24.04
+      config: ${{ inputs.config || 'dev' }}
+      stage: 2
+
+  linux-3:
+    needs: linux-2
+    if: needs.linux-2.outputs.done == 'false'
+    uses: ./.github/workflows/build-stage.yml
+    with:
+      platform: linux
+      runner: ubuntu-24.04
+      config: ${{ inputs.config || 'dev' }}
+      stage: 3
+
+  linux-4:
+    needs: linux-3
+    if: needs.linux-3.outputs.done == 'false'
+    uses: ./.github/workflows/build-stage.yml
+    with:
+      platform: linux
+      runner: ubuntu-24.04
+      config: ${{ inputs.config || 'dev' }}
+      stage: 4
+
+  linux-5:
+    needs: linux-4
+    if: needs.linux-4.outputs.done == 'false'
+    uses: ./.github/workflows/build-stage.yml
+    with:
+      platform: linux
+      runner: ubuntu-24.04
+      config: ${{ inputs.config || 'dev' }}
+      stage: 5
+
+  linux-6:
+    needs: linux-5
+    if: needs.linux-5.outputs.done == 'false'
+    uses: ./.github/workflows/build-stage.yml
+    with:
+      platform: linux
+      runner: ubuntu-24.04
+      config: ${{ inputs.config || 'dev' }}
+      stage: 6
+
+  linux-7:
+    needs: linux-6
+    if: needs.linux-6.outputs.done == 'false'
+    uses: ./.github/workflows/build-stage.yml
+    with:
+      platform: linux
+      runner: ubuntu-24.04
+      config: ${{ inputs.config || 'dev' }}
+      stage: 7
+
+  linux-8:
+    needs: linux-7
+    if: needs.linux-7.outputs.done == 'false'
+    uses: ./.github/workflows/build-stage.yml
+    with:
+      platform: linux
+      runner: ubuntu-24.04
+      config: ${{ inputs.config || 'dev' }}
+      stage: 8
+
+  linux-9:
+    needs: linux-8
+    if: needs.linux-8.outputs.done == 'false'
+    uses: ./.github/workflows/build-stage.yml
+    with:
+      platform: linux
+      runner: ubuntu-24.04
+      config: ${{ inputs.config || 'dev' }}
+      stage: 9
+
+  linux-10:
+    needs: linux-9
+    if: needs.linux-9.outputs.done == 'false'
+    uses: ./.github/workflows/build-stage.yml
+    with:
+      platform: linux
+      runner: ubuntu-24.04
+      config: ${{ inputs.config || 'dev' }}
+      stage: 10
+
+  linux-11:
+    needs: linux-10
+    if: needs.linux-10.outputs.done == 'false'
+    uses: ./.github/workflows/build-stage.yml
+    with:
+      platform: linux
+      runner: ubuntu-24.04
+      config: ${{ inputs.config || 'dev' }}
+      stage: 11
+
+  linux-12:
+    needs: linux-11
+    if: needs.linux-11.outputs.done == 'false'
+    uses: ./.github/workflows/build-stage.yml
+    with:
+      platform: linux
+      runner: ubuntu-24.04
+      config: ${{ inputs.config || 'dev' }}
+      stage: 12
+      last: true
+
+  win-1:
+    if: contains(inputs.platforms || 'linux,win,mac', 'win')
+    uses: ./.github/workflows/build-stage.yml
+    with:
+      platform: win
+      runner: windows-2025
+      config: ${{ inputs.config || 'dev' }}
+      stage: 1
+
+  win-2:
+    needs: win-1
+    if: needs.win-1.outputs.done == 'false'
+    uses: ./.github/workflows/build-stage.yml
+    with:
+      platform: win
+      runner: windows-2025
+      config: ${{ inputs.config || 'dev' }}
+      stage: 2
+
+  win-3:
+    needs: win-2
+    if: needs.win-2.outputs.done == 'false'
+    uses: ./.github/workflows/build-stage.yml
+    with:
+      platform: win
+      runner: windows-2025
+      config: ${{ inputs.config || 'dev' }}
+      stage: 3
+
+  win-4:
+    needs: win-3
+    if: needs.win-3.outputs.done == 'false'
+    uses: ./.github/workflows/build-stage.yml
+    with:
+      platform: win
+      runner: windows-2025
+      config: ${{ inputs.config || 'dev' }}
+      stage: 4
+
+  win-5:
+    needs: win-4
+    if: needs.win-4.outputs.done == 'false'
+    uses: ./.github/workflows/build-stage.yml
+    with:
+      platform: win
+      runner: windows-2025
+      config: ${{ inputs.config || 'dev' }}
+      stage: 5
+
+  win-6:
+    needs: win-5
+    if: needs.win-5.outputs.done == 'false'
+    uses: ./.github/workflows/build-stage.yml
+    with:
+      platform: win
+      runner: windows-2025
+      config: ${{ inputs.config || 'dev' }}
+      stage: 6
+
+  win-7:
+    needs: win-6
+    if: needs.win-6.outputs.done == 'false'
+    uses: ./.github/workflows/build-stage.yml
+    with:
+      platform: win
+      runner: windows-2025
+      config: ${{ inputs.config || 'dev' }}
+      stage: 7
+
+  win-8:
+    needs: win-7
+    if: needs.win-7.outputs.done == 'false'
+    uses: ./.github/workflows/build-stage.yml
+    with:
+      platform: win
+      runner: windows-2025
+      config: ${{ inputs.config || 'dev' }}
+      stage: 8
+
+  win-9:
+    needs: win-8
+    if: needs.win-8.outputs.done == 'false'
+    uses: ./.github/workflows/build-stage.yml
+    with:
+      platform: win
+      runner: windows-2025
+      config: ${{ inputs.config || 'dev' }}
+      stage: 9
+
+  win-10:
+    needs: win-9
+    if: needs.win-9.outputs.done == 'false'
+    uses: ./.github/workflows/build-stage.yml
+    with:
+      platform: win
+      runner: windows-2025
+      config: ${{ inputs.config || 'dev' }}
+      stage: 10
+
+  win-11:
+    needs: win-10
+    if: needs.win-10.outputs.done == 'false'
+    uses: ./.github/workflows/build-stage.yml
+    with:
+      platform: win
+      runner: windows-2025
+      config: ${{ inputs.config || 'dev' }}
+      stage: 11
+
+  win-12:
+    needs: win-11
+    if: needs.win-11.outputs.done == 'false'
+    uses: ./.github/workflows/build-stage.yml
+    with:
+      platform: win
+      runner: windows-2025
+      config: ${{ inputs.config || 'dev' }}
+      stage: 12
+      last: true
+
+  mac-1:
+    if: contains(inputs.platforms || 'linux,win,mac', 'mac')
+    uses: ./.github/workflows/build-stage.yml
+    with:
+      platform: mac
+      runner: xcode-27
+      config: ${{ inputs.config || 'dev' }}
+      stage: 1
+
+  mac-2:
+    needs: mac-1
+    if: needs.mac-1.outputs.done == 'false'
+    uses: ./.github/workflows/build-stage.yml
+    with:
+      platform: mac
+      runner: xcode-27
+      config: ${{ inputs.config || 'dev' }}
+      stage: 2
+
+  mac-3:
+    needs: mac-2
+    if: needs.mac-2.outputs.done == 'false'
+    uses: ./.github/workflows/build-stage.yml
+    with:
+      platform: mac
+      runner: xcode-27
+      config: ${{ inputs.config || 'dev' }}
+      stage: 3
+
+  mac-4:
+    needs: mac-3
+    if: needs.mac-3.outputs.done == 'false'
+    uses: ./.github/workflows/build-stage.yml
+    with:
+      platform: mac
+      runner: xcode-27
+      config: ${{ inputs.config || 'dev' }}
+      stage: 4
+
+  mac-5:
+    needs: mac-4
+    if: needs.mac-4.outputs.done == 'false'
+    uses: ./.github/workflows/build-stage.yml
+    with:
+      platform: mac
+      runner: xcode-27
+      config: ${{ inputs.config || 'dev' }}
+      stage: 5
+
+  mac-6:
+    needs: mac-5
+    if: needs.mac-5.outputs.done == 'false'
+    uses: ./.github/workflows/build-stage.yml
+    with:
+      platform: mac
+      runner: xcode-27
+      config: ${{ inputs.config || 'dev' }}
+      stage: 6
+
+  mac-7:
+    needs: mac-6
+    if: needs.mac-6.outputs.done == 'false'
+    uses: ./.github/workflows/build-stage.yml
+    with:
+      platform: mac
+      runner: xcode-27
+      config: ${{ inputs.config || 'dev' }}
+      stage: 7
+
+  mac-8:
+    needs: mac-7
+    if: needs.mac-7.outputs.done == 'false'
+    uses: ./.github/workflows/build-stage.yml
+    with:
+      platform: mac
+      runner: xcode-27
+      config: ${{ inputs.config || 'dev' }}
+      stage: 8
+
+  mac-9:
+    needs: mac-8
+    if: needs.mac-8.outputs.done == 'false'
+    uses: ./.github/workflows/build-stage.yml
+    with:
+      platform: mac
+      runner: xcode-27
+      config: ${{ inputs.config || 'dev' }}
+      stage: 9
+
+  mac-10:
+    needs: mac-9
+    if: needs.mac-9.outputs.done == 'false'
+    uses: ./.github/workflows/build-stage.yml
+    with:
+      platform: mac
+      runner: xcode-27
+      config: ${{ inputs.config || 'dev' }}
+      stage: 10
+
+  mac-11:
+    needs: mac-10
+    if: needs.mac-10.outputs.done == 'false'
+    uses: ./.github/workflows/build-stage.yml
+    with:
+      platform: mac
+      runner: xcode-27
+      config: ${{ inputs.config || 'dev' }}
+      stage: 11
+
+  mac-12:
+    needs: mac-11
+    if: needs.mac-11.outputs.done == 'false'
+    uses: ./.github/workflows/build-stage.yml
+    with:
+      platform: mac
+      runner: xcode-27
+      config: ${{ inputs.config || 'dev' }}
+      stage: 12
+      last: true

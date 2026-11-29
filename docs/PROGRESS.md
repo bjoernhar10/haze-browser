@@ -2,6 +2,61 @@
 
 One entry per step: what is new, and how to test it.
 
+## CI — Builds on GitHub Actions (2026-11-29)
+
+Not a numbered step: Linux, Windows and macOS are now built on GitHub's
+hosted runners instead of the laptop, because there is no Mac or Windows
+machine here and a full build blocks the laptop for most of a day.
+
+**What's new**
+
+- `.github/workflows/build.yml` builds Linux x64 (`ubuntu-24.04`), Windows
+  x64 (`windows-2025`, Visual Studio 2026) and macOS arm64 (`xcode-27`).
+  It runs on every push to `main` that touches the build inputs (patches,
+  overlay, flags, scripts, the pinned versions) and by hand from the Actions
+  tab, where config (`dev`/`release`) and platforms can be chosen.
+- A job may run for six hours; Chromium takes 15 to 30 on these runners.
+  So each platform is a chain of up to 12 stages
+  (`.github/workflows/build-stage.yml`). A stage builds until
+  `HAZE_BUILD_DEADLINE` (five hours after it started), and
+  `scripts/run_until.py` then stops ninja with Ctrl-C (Ctrl-Break on
+  Windows), which keeps every finished output and ninja's logs. The whole
+  `build/` tree goes to the next stage as an artifact (`scripts/ci.sh
+  pack`/`unpack`, zstd, file times kept), and ninja carries on there.
+  Tested locally with a small ninja project: interrupted after 4 of 8
+  outputs, the resumed run built only the other 4.
+- `build.sh` and `build.ps1` take `HAZE_BUILD_DEADLINE` and exit 75 when it
+  cuts the build short. Without it they behave as before.
+- The stage in which ninja finishes runs `haze_unittests`, starts Haze once
+  (`scripts/ci.sh smoke`, `scripts/ci_smoke.ps1`: window title, bundle ID on
+  macOS, `ProductName` of haze.exe, profile in its own folder and nothing in
+  Chromium's, a screenshot) and on Linux `scripts/netcheck.sh` under Xvfb.
+  It uploads `haze-<platform>-<config>.tar.gz` (the output directory
+  without objects, kept 14 days) and `checks-…` (screenshot, netcheck
+  report, build log).
+- One build per branch at a time; a push during a build does not cancel it,
+  and GitHub keeps only the newest waiting run.
+
+**How to test**
+
+Actions tab → Build → Run workflow, or push. A stage that hands on shows
+`done=false` and a `state-…` artifact; the last one shows the browser
+artifact. To try the result: download it, `tar -xzf`, run `./chrome`
+(Linux), `Haze.app` (macOS; unsigned, so `xattr -dr com.apple.quarantine
+Haze.app` first) or `haze.exe` (Windows).
+
+**Open**
+
+- None of it has run on GitHub yet; the first run will show what the
+  runners need beyond what is set up here, most likely on Windows, where
+  `build.ps1` has never run.
+- The macOS runner has 7 GB of RAM. A dev build should fit; the official
+  release build's ThinLTO link may not.
+- What a person still has to look at: the screenshots, and on a real Mac
+  the Dock, the menu bar and the About page.
+- Every run builds from scratch. A compiler cache across runs would make
+  builds after a small change much faster; not done yet.
+
 ## Step 10 — Tracking parameters (2026-11-28)
 
 **What's new**
