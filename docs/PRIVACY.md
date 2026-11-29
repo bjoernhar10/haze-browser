@@ -153,3 +153,15 @@ HAZE_NETCHECK_SECONDS=60 scripts/netcheck.sh   # shorter, for a quick look
   client ID in `settings.dat`, in the default profile directory, even with
   `--user-data-dir` (`chrome/common/chrome_paths.cc`, crbug.com/40447560).
   Nothing is uploaded, but the client ID is a stable local identifier.
+- **ungoogled-chromium-windows' behaviour patches are not applied yet.**
+  Haze takes only the build fixes from ungoogled-chromium-windows
+  (`patches/ungoogled-windows.series`). Four of its patches change what the
+  browser does on Windows and need a decision first, so Windows currently
+  behaves as Chromium there:
+  - `windows-disable-machine-id`: no hardware-derived machine ID for metrics
+    and the tracked-preferences device ID. Privacy gain, no obvious cost.
+  - `windows-disable-event-log`: no writes to the Windows event log.
+  - `windows-disable-download-warning-prompt`: removes a download prompt.
+  - `windows-disable-encryption`: a flag to store cookies and passwords
+    without DPAPI. Weakens protection of data at rest, so not for Haze by
+    default.

@@ -42,6 +42,7 @@ main() {
 
   prune
   apply_ungoogled_patches
+  apply_ungoogled_windows_patches
   substitute_domains
   baseline "${version}"
 
@@ -72,6 +73,26 @@ apply_ungoogled_patches() {
     "${HAZE_SRC_DIR}" \
     "${HAZE_UNGOOGLED_DIR}/patches"
   haze_stamp_mark patches
+}
+
+# Applied with patch(1), as ungoogled's patches.py would, but from Haze's own
+# list instead of the submodule's series. See patches/ungoogled-windows.series.
+apply_ungoogled_windows_patches() {
+  [ "$(haze_platform)" = win ] || return 0
+  if haze_stamp_done winpatches; then
+    haze_info "ungoogled-chromium-windows patches already applied; skipping"
+    return 0
+  fi
+  haze_step "applying ungoogled-chromium-windows patches"
+  haze_require_file "${HAZE_UNGOOGLED_WIN_SERIES}"
+  local name
+  while IFS= read -r name; do
+    case "${name}" in '' | '#'*) continue ;; esac
+    haze_require_file "${HAZE_UNGOOGLED_WIN_DIR}/patches/ungoogled-chromium/windows/${name}"
+    haze_run patch -p1 --forward --no-backup-if-mismatch -d "${HAZE_SRC_DIR}" \
+      -i "${HAZE_UNGOOGLED_WIN_DIR}/patches/ungoogled-chromium/windows/${name}"
+  done < "${HAZE_UNGOOGLED_WIN_SERIES}"
+  haze_stamp_mark winpatches
 }
 
 substitute_domains() {

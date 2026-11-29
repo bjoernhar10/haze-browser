@@ -39,6 +39,7 @@ on:
     paths:
       - chromium_version.txt
       - ungoogled-chromium
+      - ungoogled-chromium-windows
       - patches/**
       - overlay/**
       - flags/**

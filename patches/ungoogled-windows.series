@@ -1,0 +1,22 @@
+# Patches from ungoogled-chromium-windows (the ungoogled-chromium-windows/
+# submodule) that scripts/prepare.sh applies on Windows, after
+# ungoogled-chromium's own patches and before domain substitution, which is
+# the order ungoogled-chromium-windows' build.py uses. They become part of the
+# Windows baseline, so none of them may touch a file a Haze patch touches.
+#
+# Only the build fixes the Haze toolchain needs are listed. The others either
+# serve ungoogled-chromium-windows' own toolchain, which Haze does not use
+# (an LLVM release instead of Chromium's clang, the SDK's rc.exe, gn built
+# from source, its own Rust), or change behaviour and need a decision of
+# their own: disable-encryption, disable-machine-id, disable-event-log and
+# disable-download-warning-prompt. See docs/PRIVACY.md.
+
+# //rlz is pruned, but the installer's setup still links it.
+windows-disable-rlz.patch
+# third_party/win_build_output's binaries are pruned; midl and the message
+# compiler compare their output against them.
+windows-disable-win-build-output.patch
+# ungoogled builds without Safe Browsing; Windows-only code still uses it.
+windows-fix-building-without-safebrowsing.patch
+# ungoogled removes the pref this policy maps to.
+windows-fix-remove-unused-preferences-fields.patch

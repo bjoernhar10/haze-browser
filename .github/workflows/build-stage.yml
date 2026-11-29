@@ -79,21 +79,24 @@ jobs:
           submodules: true
           persist-credentials: false
 
-      # checkout fetches the submodule's commit without its tags, but the
-      # scripts name the ungoogled-chromium release by its tag. Tag the commit
-      # locally with the name upstream gives it. awk reads to the end: leaving
-      # early would kill ls-remote with SIGPIPE, which pipefail reports.
-      - name: Tag the ungoogled-chromium commit
+      # checkout fetches the submodules' commits without their tags, but the
+      # scripts name the ungoogled releases by their tags. Tag each commit
+      # locally with the name upstream gives it. awk reads to the end:
+      # leaving early would kill ls-remote with SIGPIPE, which pipefail
+      # reports.
+      - name: Tag the ungoogled commits
         run: |
-          head=$(git -C ungoogled-chromium rev-parse HEAD)
-          tag=$(git -C ungoogled-chromium ls-remote --tags origin \
-            | awk -v head="${head}" '$1 == head { sub("refs/tags/", "", $2); sub(/\^\{\}$/, "", $2); if (!found++) print $2 }')
-          if [ -z "${tag}" ]; then
-            echo "::error::no ungoogled-chromium tag points at ${head}"
-            exit 1
-          fi
-          git -C ungoogled-chromium tag -f "${tag}" HEAD
-          echo "ungoogled-chromium ${tag}"
+          for module in ungoogled-chromium ungoogled-chromium-windows; do
+            head=$(git -C "${module}" rev-parse HEAD)
+            tag=$(git -C "${module}" ls-remote --tags origin \
+              | awk -v head="${head}" '$1 == head { sub("refs/tags/", "", $2); sub(/\^\{\}$/, "", $2); if (!found++) print $2 }')
+            if [ -z "${tag}" ]; then
+              echo "::error::no ${module} tag points at ${head}"
+              exit 1
+            fi
+            git -C "${module}" tag -f "${tag}" HEAD
+            echo "${module} ${tag}"
+          done
 
       - uses: actions/setup-python@v7
         with:

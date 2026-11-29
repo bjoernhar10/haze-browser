@@ -35,7 +35,21 @@ machine here and a full build blocks the laptop for most of a day.
   without objects, kept 14 days) and `checks-…` (screenshot, netcheck
   report, build log).
 - One build per branch at a time; a push during a build does not cancel it,
-  and GitHub keeps only the newest waiting run.
+  and GitHub keeps only the newest waiting run. A manual run for some
+  platforms has its own group, to redo one platform alongside a full build.
+- First runs found three things a local Linux build could not:
+  - macOS needs Chromium's `objdump` clang package (`llvm-otool` for the
+    Apple linker driver); `build.sh` now fetches it.
+  - The Windows image lacks the SDK Chromium pins (10.0.28000); each Windows
+    stage installs it (winget downloads, the installer runs with the desktop
+    C++ and debugging tools features).
+  - Windows needs build fixes from ungoogled-chromium-windows, now a second
+    submodule pinned to `158.0.8127.88-1.1`. `prepare.sh` applies the ones
+    listed in `patches/ungoogled-windows.series` (rlz, win_build_output,
+    building without Safe Browsing, a removed pref) before domain
+    substitution, as upstream does. All 20 Haze patches still apply on top
+    (checked against a scratch index). Its behaviour patches are listed in
+    `docs/PRIVACY.md` and wait for a decision.
 
 **How to test**
 

@@ -27,6 +27,10 @@ HAZE_ROOT=$(cd -- "${HAZE_SCRIPTS_DIR}/.." && pwd)
 HAZE_VERSION_FILE="${HAZE_ROOT}/chromium_version.txt"
 HAZE_UNGOOGLED_DIR="${HAZE_ROOT}/ungoogled-chromium"
 HAZE_UG_UTILS="${HAZE_UNGOOGLED_DIR}/utils"
+# Windows only: build fixes from ungoogled-chromium-windows, the ones listed in
+# patches/ungoogled-windows.series.
+HAZE_UNGOOGLED_WIN_DIR="${HAZE_ROOT}/ungoogled-chromium-windows"
+HAZE_UNGOOGLED_WIN_SERIES="${HAZE_ROOT}/patches/ungoogled-windows.series"
 HAZE_OVERLAY_DIR="${HAZE_ROOT}/overlay"
 HAZE_PATCHES_DIR="${HAZE_ROOT}/patches"
 HAZE_SERIES_FILE="${HAZE_PATCHES_DIR}/series"
@@ -273,6 +277,14 @@ haze_assert_version_match() {
     haze_error "  chromium_version.txt pins      ${ours}"
     haze_error "  ungoogled-chromium is built for ${theirs} (tag $(haze_ungoogled_tag))"
     haze_die "ungoogled's utils read their own file, so the pipeline would use ${theirs}"
+  fi
+  # ungoogled-chromium-windows pins ungoogled-chromium as its own submodule;
+  # its patches are made against that commit, so it has to be ours.
+  local ug ug_win
+  ug=$(git -C "${HAZE_UNGOOGLED_DIR}" rev-parse HEAD)
+  ug_win=$(git -C "${HAZE_UNGOOGLED_WIN_DIR}" ls-tree HEAD ungoogled-chromium | awk '{ print $3 }')
+  if [ "${ug}" != "${ug_win}" ]; then
+    haze_die "ungoogled-chromium-windows is made for ungoogled-chromium ${ug_win:-?}, but ${ug} is checked out"
   fi
 }
 
