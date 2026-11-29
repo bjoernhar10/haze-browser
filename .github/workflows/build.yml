@@ -19,6 +19,10 @@
 # Results, per platform, in the run's artifacts:
 #   haze-<platform>-<config>.tar.gz    the browser (out/<Config> without objects)
 #   checks-<platform>-<config>-<n>     test screenshot, netcheck report, logs
+#
+# If a run stops after a hand-over (a fix, a cancelled run), a new run can go
+# on from the tree it left: platforms=<one>, resume_run=<its run ID>,
+# resume_artifact=state-<platform>-<config>-<n>.pack.
 
 name: Build
 
@@ -34,6 +38,14 @@ on:
         description: Platforms to build, comma-separated
         type: string
         default: linux,win,mac
+      resume_run:
+        description: Continue from a tree another run left (its run ID); one platform only
+        type: string
+        default: ''
+      resume_artifact:
+        description: Name of that tree artifact, e.g. state-linux-dev-1.pack
+        type: string
+        default: ''
   push:
     branches: [main]
     paths:
@@ -58,6 +70,7 @@ concurrency:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
 
@@ -69,6 +82,8 @@ jobs:
       runner: ubuntu-24.04
       config: ${{ inputs.config || 'dev' }}
       stage: 1
+      resume_run: ${{ inputs.resume_run || '' }}
+      resume_artifact: ${{ inputs.resume_artifact || '' }}
 
   linux-2:
     needs: linux-1
@@ -189,6 +204,8 @@ jobs:
       runner: windows-2025
       config: ${{ inputs.config || 'dev' }}
       stage: 1
+      resume_run: ${{ inputs.resume_run || '' }}
+      resume_artifact: ${{ inputs.resume_artifact || '' }}
 
   win-2:
     needs: win-1
@@ -309,6 +326,8 @@ jobs:
       runner: xcode-27
       config: ${{ inputs.config || 'dev' }}
       stage: 1
+      resume_run: ${{ inputs.resume_run || '' }}
+      resume_artifact: ${{ inputs.resume_artifact || '' }}
 
   mac-2:
     needs: mac-1

@@ -33,6 +33,14 @@ on:
         description: The last stage fails instead of handing on.
         type: boolean
         default: false
+      resume_run:
+        description: Stage 1 continues from this run's tree instead of fetching.
+        type: string
+        default: ''
+      resume_artifact:
+        description: The tree artifact in resume_run to continue from.
+        type: string
+        default: ''
     outputs:
       done:
         description: "'true' once ninja finished and the checks passed"
@@ -40,6 +48,8 @@ on:
 
 permissions:
   contents: read
+  # Downloading a tree artifact, possibly from an earlier run.
+  actions: read
 
 jobs:
   stage:
@@ -57,13 +67,38 @@ jobs:
       HAZE_CONFIG: ${{ inputs.config }}
       NO_COLOR: '1'
     steps:
-      # Expressions cannot do arithmetic, so the neighbouring stage numbers
-      # come from the shell.
+      # Expressions cannot do arithmetic, so the previous stage's artifact is
+      # named in the shell. With archive: false an artifact is named after its
+      # file, so the file carries the stage in its name.
       - name: Start the clock
         id: clock
+        env:
+          RESUME_RUN: ${{ inputs.resume_run }}
+          RESUME_ARTIFACT: ${{ inputs.resume_artifact }}
         run: |
           echo "HAZE_BUILD_DEADLINE=$(( $(date +%s) + 300 * 60 ))" >> "${GITHUB_ENV}"
-          echo "previous=$(( ${{ inputs.stage }} - 1 ))" >> "${GITHUB_OUTPUT}"
+          stage=${{ inputs.stage }}
+          prefix="state-${{ inputs.platform }}-${HAZE_CONFIG}"
+          if [ "${stage}" -gt 1 ]; then
+            from_run=${{ github.run_id }}
+            artifact="${prefix}-$(( stage - 1 )).pack"
+          elif [ -n "${RESUME_RUN}" ]; then
+            if [ -z "${RESUME_ARTIFACT}" ]; then
+              echo '::error::resume_run needs resume_artifact'
+              exit 1
+            fi
+            from_run=${RESUME_RUN}
+            artifact=${RESUME_ARTIFACT}
+          fi
+          if [ -n "${from_run:-}" ]; then
+            echo "fresh=false" >> "${GITHUB_OUTPUT}"
+            echo "from_run=${from_run}" >> "${GITHUB_OUTPUT}"
+            echo "artifact=${artifact}" >> "${GITHUB_OUTPUT}"
+            echo "continuing from ${artifact} of run ${from_run}"
+          else
+            echo "fresh=true" >> "${GITHUB_OUTPUT}"
+          fi
+          echo "pack=${prefix}-${stage}.pack" >> "${GITHUB_OUTPUT}"
 
       # Chromium's paths are longer than Windows' default limit of 260, and
       # ungoogled-chromium has no .gitattributes, so the image's autocrlf would
@@ -146,7 +181,7 @@ jobs:
           Get-PSDrive -PSProvider FileSystem | Format-Table Name, Used, Free
 
       - name: Fetch and prepare the source
-        if: inputs.stage == 1
+        if: steps.clock.outputs.fresh == 'true'
         run: |
           scripts/fetch.sh
           scripts/prepare.sh
@@ -157,15 +192,25 @@ jobs:
           df -h build/
 
       - name: Download the tree from the previous stage
-        if: inputs.stage > 1
+        if: steps.clock.outputs.fresh == 'false'
         uses: actions/download-artifact@v8
         with:
-          name: state-${{ inputs.platform }}-${{ inputs.config }}-${{ steps.clock.outputs.previous }}
+          name: ${{ steps.clock.outputs.artifact }}
+          run-id: ${{ steps.clock.outputs.from_run }}
+          github-token: ${{ github.token }}
           path: ${{ runner.temp }}/state
 
       - name: Unpack the tree
-        if: inputs.stage > 1
-        run: scripts/ci.sh unpack "${RUNNER_TEMP}/state/state.pack"
+        if: steps.clock.outputs.fresh == 'false'
+        run: |
+          ls -l "${RUNNER_TEMP}/state"
+          set -- "${RUNNER_TEMP}"/state/*
+          if [ "$#" -ne 1 ] || [ ! -f "$1" ]; then
+            echo '::error::expected exactly one tree file in the artifact'
+            exit 1
+          fi
+          scripts/ci.sh unpack "$1"
+          rm -rf "${RUNNER_TEMP}/state"
 
       # The runner image has Visual Studio 2026 but not necessarily the
       # Windows SDK this Chromium pins in build/vs_toolchain.py. winget finds
@@ -225,14 +270,14 @@ jobs:
 
       - name: Pack the tree for the next stage
         if: steps.build.outputs.done == 'false'
-        run: scripts/ci.sh pack "${RUNNER_TEMP}/state.pack"
+        run: scripts/ci.sh pack "${RUNNER_TEMP}/${{ steps.clock.outputs.pack }}"
 
       - name: Upload the tree
         if: steps.build.outputs.done == 'false'
         uses: actions/upload-artifact@v7
         with:
-          name: state-${{ inputs.platform }}-${{ inputs.config }}-${{ inputs.stage }}
-          path: ${{ runner.temp }}/state.pack
+          name: ${{ steps.clock.outputs.pack }}
+          path: ${{ runner.temp }}/${{ steps.clock.outputs.pack }}
           archive: false
           retention-days: 1
           overwrite: true
