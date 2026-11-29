@@ -46,11 +46,13 @@ on:
       - .github/workflows/build.yml
       - .github/workflows/build-stage.yml
 
-# One build per branch at a time. A push during a build does not cancel it,
-# or a day of building would be lost to every commit; GitHub keeps only the
-# newest waiting run, so the next build starts from the latest commit.
+# One build per branch and set of platforms at a time. A push during a build
+# does not cancel it, or a day of building would be lost to every commit;
+# GitHub keeps only the newest waiting run, so the next build starts from the
+# latest commit. A manual run for one platform has its own group, so it can
+# redo that platform without waiting for, or restarting, the others.
 concurrency:
-  group: build-${{ github.ref }}
+  group: build-${{ github.ref }}-${{ inputs.platforms || 'linux,win,mac' }}
   cancel-in-progress: false
 
 permissions:

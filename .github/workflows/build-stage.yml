@@ -165,8 +165,11 @@ jobs:
         run: scripts/ci.sh unpack "${RUNNER_TEMP}/state/state.pack"
 
       # The runner image has Visual Studio 2026 but not necessarily the
-      # Windows SDK this Chromium pins in build/vs_toolchain.py. winget's
-      # package runs Microsoft's installer, debugging tools included.
+      # Windows SDK this Chromium pins in build/vs_toolchain.py. winget finds
+      # and verifies Microsoft's installer; it is run here rather than by
+      # winget install, whose silent switches the SDK installer rejects
+      # (0x80070057). The features are the ones Chromium's Windows build
+      # docs ask for: the desktop C++ SDK and the debugging tools.
       - name: Install the Windows SDK Chromium pins
         if: inputs.platform == 'win'
         shell: pwsh
@@ -178,11 +181,23 @@ jobs:
           if (Test-Path -LiteralPath (Join-Path $kits "Include\$sdk.0")) {
             Write-Host "Windows SDK $sdk is installed"
           } else {
-            winget install --id "Microsoft.WindowsSDK.$sdk" --exact --silent --disable-interactivity `
-              --accept-package-agreements --accept-source-agreements
-            if ($LASTEXITCODE -ne 0) { throw "winget could not install Windows SDK $sdk (exit $LASTEXITCODE)" }
+            $dir = Join-Path $env:RUNNER_TEMP 'winsdk'
+            winget download --id "Microsoft.WindowsSDK.$sdk" --exact --download-directory $dir `
+              --disable-interactivity --accept-package-agreements --accept-source-agreements
+            if ($LASTEXITCODE -ne 0) { throw "winget could not download Windows SDK $sdk (exit $LASTEXITCODE)" }
+            $setup = Get-ChildItem -LiteralPath $dir -Filter *.exe | Select-Object -First 1
+            if (-not $setup) { throw "winget downloaded no installer for Windows SDK $sdk" }
+            $p = Start-Process -FilePath $setup.FullName -Wait -PassThru -ArgumentList `
+              '/features', 'OptionId.DesktopCPPx64', 'OptionId.DesktopCPPx86', 'OptionId.WindowsDesktopDebuggers', `
+              '/quiet', '/norestart', '/ceip', 'off', '/log', (Join-Path $dir 'install.log')
+            # 3010: installed, a reboot would finish something Chromium does not use.
+            if ($p.ExitCode -ne 0 -and $p.ExitCode -ne 3010) {
+              Get-Content (Join-Path $dir 'install.log') -Tail 40 -ErrorAction SilentlyContinue
+              throw "Windows SDK $sdk installer failed (exit $($p.ExitCode))"
+            }
           }
           Get-ChildItem (Join-Path $kits 'Include') | ForEach-Object Name
+          if (-not (Test-Path -LiteralPath (Join-Path $kits "Include\$sdk.0"))) { throw "Windows SDK $sdk is still missing" }
 
       - name: Build
         id: build
