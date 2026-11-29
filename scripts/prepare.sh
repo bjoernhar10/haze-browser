@@ -58,7 +58,18 @@ prune() {
     return 0
   fi
   haze_step "pruning bundled binaries"
+  # Besides the pruning list, prune_binaries.py deletes "contingent" test and
+  # tool directories except for a list of files the build still needs. It
+  # matches that list against str() of a relative path, which has
+  # backslashes on Windows, so there it deletes those files too (the build
+  # then misses v8/test/torque/test-torque.tq). ungoogled-chromium-windows
+  # never prunes the contingent paths; neither does Haze on Windows.
+  local contingent=()
+  if [ "$(haze_platform)" = win ]; then
+    contingent=(--keep-contingent-paths)
+  fi
   haze_run "${HAZE_PYTHON}" "${HAZE_UG_UTILS}/prune_binaries.py" \
+    ${contingent[@]+"${contingent[@]}"} \
     "${HAZE_SRC_DIR}" \
     "${HAZE_UNGOOGLED_DIR}/pruning.list"
   haze_stamp_mark prune

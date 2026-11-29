@@ -58,6 +58,12 @@ machine here and a full build blocks the laptop for most of a day.
     gperf) and copies the three `windows.0.52.0.lib` back into their
     crates. windows-rs and gperf are checked against the sha512 in that
     file; the other three are pinned only by the commit in their GitHub URL.
+  - ungoogled's `prune_binaries.py` deletes its "contingent" directories
+    except for a keep-list it compares with backslash paths on Windows, so
+    there it also deleted files the build needs
+    (`v8/test/torque/test-torque.tq`). `prepare.sh` passes
+    `--keep-contingent-paths` on Windows; ungoogled-chromium-windows does not
+    prune those directories either.
   - Each of those gaps cost a CI round trip, since ninja stops at the first
     missing file. `scripts/check_sources.py` now runs before ninja in
     `build.sh` and `build.ps1` and lists every missing source file of the

@@ -91,18 +91,9 @@ extract() {
 
   haze_step "extracting to build/src"
   mkdir -p "${HAZE_SRC_DIR}"
-  # On Windows downloads.py prefers 7-Zip, which left files out of the tree
-  # that tar extracts on Linux (v8/test/torque/test-torque.tq, which the build
-  # needs). Empty extractor paths make it fall back to Python's tarfile,
-  # which reads every member; it skips symlinks there, as 7-Zip would.
-  local extractors=()
-  if [ "$(haze_platform)" = win ]; then
-    extractors=(--7z-path '' --winrar-path '')
-  fi
   haze_run "${HAZE_PYTHON}" "${HAZE_UG_UTILS}/downloads.py" unpack \
     -i "${HAZE_UNGOOGLED_DIR}/downloads.ini" \
     -c "${HAZE_DOWNLOAD_DIR}" \
-    ${extractors[@]+"${extractors[@]}"} \
     -- "${HAZE_SRC_DIR}"
   haze_stamp_mark unpack
 }
