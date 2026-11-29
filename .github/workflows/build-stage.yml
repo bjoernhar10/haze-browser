@@ -153,6 +153,12 @@ jobs:
           sudo apt-get update -q
           sudo apt-get install -yq gperf rsync zstd xvfb x11-utils imagemagick
           pipx install ninja
+          # Ubuntu's AppArmor keeps unprivileged processes from creating user
+          # namespaces, which Chromium's Linux sandbox is built on, and the
+          # browser refuses to start without one. Lifting that on this
+          # throwaway runner lets Haze start with its full sandbox; it is
+          # never started with --no-sandbox.
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           df -h . /mnt
 
       - name: Prepare the macOS runner
@@ -268,18 +274,18 @@ jobs:
             *) exit "${status}" ;;
           esac
 
-      - name: Pack the tree for the next stage
-        if: steps.build.outputs.done == 'false'
-        run: scripts/ci.sh pack "${RUNNER_TEMP}/${{ steps.clock.outputs.pack }}"
+      - name: Bundle the browser
+        if: steps.build.outputs.done == 'true'
+        run: scripts/ci.sh bundle "${HAZE_CONFIG}" "${RUNNER_TEMP}/haze-${{ inputs.platform }}-${HAZE_CONFIG}.tar.gz"
 
-      - name: Upload the tree
-        if: steps.build.outputs.done == 'false'
+      - name: Upload the browser
+        if: steps.build.outputs.done == 'true'
         uses: actions/upload-artifact@v7
         with:
-          name: ${{ steps.clock.outputs.pack }}
-          path: ${{ runner.temp }}/${{ steps.clock.outputs.pack }}
+          name: haze-${{ inputs.platform }}-${{ inputs.config }}.tar.gz
+          path: ${{ runner.temp }}/haze-${{ inputs.platform }}-${{ inputs.config }}.tar.gz
           archive: false
-          retention-days: 1
+          retention-days: 14
           overwrite: true
 
       - name: Unit tests
@@ -311,18 +317,20 @@ jobs:
           cp build/profiles/netcheck-*/report.txt "${RUNNER_TEMP}/checks/netcheck.txt" || true
           exit "${status}"
 
-      - name: Bundle the browser
-        if: steps.build.outputs.done == 'true'
-        run: scripts/ci.sh bundle "${HAZE_CONFIG}" "${RUNNER_TEMP}/haze-${{ inputs.platform }}-${HAZE_CONFIG}.tar.gz"
+      # The tree also goes on when ninja finished but a check failed, so a run
+      # with resume_run can redo the checks without building again.
+      - name: Pack the tree for the next stage
+        if: steps.build.outputs.done == 'false' || (failure() && steps.build.outputs.done == 'true')
+        run: scripts/ci.sh pack "${RUNNER_TEMP}/${{ steps.clock.outputs.pack }}"
 
-      - name: Upload the browser
-        if: steps.build.outputs.done == 'true'
+      - name: Upload the tree
+        if: steps.build.outputs.done == 'false' || (failure() && steps.build.outputs.done == 'true')
         uses: actions/upload-artifact@v7
         with:
-          name: haze-${{ inputs.platform }}-${{ inputs.config }}.tar.gz
-          path: ${{ runner.temp }}/haze-${{ inputs.platform }}-${{ inputs.config }}.tar.gz
+          name: ${{ steps.clock.outputs.pack }}
+          path: ${{ runner.temp }}/${{ steps.clock.outputs.pack }}
           archive: false
-          retention-days: 14
+          retention-days: 1
           overwrite: true
 
       - name: Upload checks and logs

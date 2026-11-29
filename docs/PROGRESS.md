@@ -90,9 +90,17 @@ Haze.app` first) or `haze.exe` (Windows).
 
 **Open**
 
-- None of it has run on GitHub yet; the first run will show what the
-  runners need beyond what is set up here, most likely on Windows, where
-  `build.ps1` has never run.
+- First Linux dev build on GitHub (2026-11-29): built through after two
+  stages, all 28 `haze_unittests` passed. The start check then failed with
+  "No usable sandbox": Ubuntu 24.04's AppArmor forbids unprivileged user
+  namespaces. The Linux runner now lifts that restriction (sysctl), so Haze
+  starts with its full sandbox. For users the same applies: on Ubuntu
+  23.10+ the Linux package needs an AppArmor profile that allows `userns`
+  for the Haze binary, as distro Chromium packages ship one (packaging
+  step).
+- The finishing stage now uploads the browser before the checks, and if a
+  check fails it also hands the tree on, so a resumed run only redoes the
+  checks. Before, that failure threw the built tree away.
 - The macOS runner has 7 GB of RAM. A dev build should fit; the official
   release build's ThinLTO link may not.
 - What a person still has to look at: the screenshots, and on a real Mac
