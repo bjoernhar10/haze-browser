@@ -79,6 +79,21 @@ jobs:
           submodules: true
           persist-credentials: false
 
+      # checkout fetches the submodule's commit without its tags, but the
+      # scripts name the ungoogled-chromium release by its tag. Tag the commit
+      # locally with the name upstream gives it.
+      - name: Tag the ungoogled-chromium commit
+        run: |
+          head=$(git -C ungoogled-chromium rev-parse HEAD)
+          tag=$(git -C ungoogled-chromium ls-remote --tags origin \
+            | awk -v head="${head}" '$1 == head { sub("refs/tags/", "", $2); sub(/\^\{\}$/, "", $2); print $2; exit }')
+          if [ -z "${tag}" ]; then
+            echo "::error::no ungoogled-chromium tag points at ${head}"
+            exit 1
+          fi
+          git -C ungoogled-chromium tag -f "${tag}" HEAD
+          echo "ungoogled-chromium ${tag}"
+
       - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
@@ -147,6 +162,26 @@ jobs:
       - name: Unpack the tree
         if: inputs.stage > 1
         run: scripts/ci.sh unpack "${RUNNER_TEMP}/state/state.pack"
+
+      # The runner image has Visual Studio 2026 but not necessarily the
+      # Windows SDK this Chromium pins in build/vs_toolchain.py. winget's
+      # package runs Microsoft's installer, debugging tools included.
+      - name: Install the Windows SDK Chromium pins
+        if: inputs.platform == 'win'
+        shell: pwsh
+        run: |
+          $toolchain = Get-Content -Raw build/src/build/vs_toolchain.py
+          if ($toolchain -notmatch "SDK_VERSION = '(\d+\.\d+\.\d+)\.\d+'") { throw 'no SDK_VERSION in vs_toolchain.py' }
+          $sdk = $Matches[1]
+          $kits = Join-Path ${env:ProgramFiles(x86)} 'Windows Kits\10'
+          if (Test-Path -LiteralPath (Join-Path $kits "Include\$sdk.0")) {
+            Write-Host "Windows SDK $sdk is installed"
+          } else {
+            winget install --id "Microsoft.WindowsSDK.$sdk" --exact --silent --disable-interactivity `
+              --accept-package-agreements --accept-source-agreements
+            if ($LASTEXITCODE -ne 0) { throw "winget could not install Windows SDK $sdk (exit $LASTEXITCODE)" }
+          }
+          Get-ChildItem (Join-Path $kits 'Include') | ForEach-Object Name
 
       - name: Build
         id: build
