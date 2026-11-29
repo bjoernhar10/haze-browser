@@ -148,9 +148,14 @@ jobs:
       - name: Fetch and prepare the source
         if: inputs.stage == 1
         run: |
+          probe() { echo "probe after $1: $(ls -la build/src/v8/test/torque/ 2>&1 | tr '\n' ' ')"; }
           scripts/fetch.sh
+          probe fetch
           scripts/prepare.sh
+          probe prepare
+          git -C build/src ls-files --stage v8/test/torque || true
           scripts/patch.sh apply
+          probe apply
           # The baseline repo is only for writing patches, which CI never
           # does, and would add gigabytes to every hand-over.
           rm -rf build/src/.git
