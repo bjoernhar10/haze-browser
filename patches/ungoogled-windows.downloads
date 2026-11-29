@@ -1,0 +1,16 @@
+# Sections of ungoogled-chromium-windows/downloads.ini that scripts/prepare.sh
+# fetches on Windows. The Chromium source tarball is made on Linux and leaves
+# out the Windows-only DEPS, and ungoogled's pruning deletes some prebuilt
+# Windows files; ungoogled-chromium-windows pins a source for each, with a
+# sha512 its downloads.py verifies. Its toolchain entries (LLVM, Rust, Node,
+# ninja, ...) are not used: Haze fetches those from Chromium's own DEPS.
+
+# third_party/microsoft_dxheaders/src
+directx-headers
+# third_party/microsoft_webauthn/src
+webauthn
+# third_party/microsoft_multimedia_redirection/src
+multimedia-redirection
+# windows-rs 0.52.0, for the import libraries pruning removes from the
+# vendored windows_*_msvc-v0_52 crates (lib/windows.0.52.0.lib).
+rust-windows-create

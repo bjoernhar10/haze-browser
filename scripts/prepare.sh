@@ -41,6 +41,7 @@ main() {
   haze_step "prepare Chromium ${version} (ungoogled $(haze_ungoogled_tag))"
 
   prune
+  fetch_windows_deps
   apply_ungoogled_patches
   apply_ungoogled_windows_patches
   substitute_domains
@@ -73,6 +74,46 @@ apply_ungoogled_patches() {
     "${HAZE_SRC_DIR}" \
     "${HAZE_UNGOOGLED_DIR}/patches"
   haze_stamp_mark patches
+}
+
+# After pruning, so the import libraries it removes can be put back, and
+# before the baseline commit, so the baseline is the tree the build uses.
+fetch_windows_deps() {
+  [ "$(haze_platform)" = win ] || return 0
+  if haze_stamp_done windeps; then
+    haze_info "Windows dependencies already fetched; skipping"
+    return 0
+  fi
+  haze_step "fetching Windows dependencies from ungoogled-chromium-windows"
+  haze_require_file "${HAZE_UNGOOGLED_WIN_DOWNLOADS}"
+  local components=() name
+  while IFS= read -r name; do
+    case "${name}" in '' | '#'*) continue ;; esac
+    components+=("${name}")
+  done < "${HAZE_UNGOOGLED_WIN_DOWNLOADS}"
+  local ini="${HAZE_UNGOOGLED_WIN_DIR}/downloads.ini"
+  # The archives are zips, which downloads.py unpacks with 7-Zip. It is run
+  # by a native Python, so it needs the Windows form of the path.
+  local sevenzip='_use_registry'
+  if command -v 7z >/dev/null 2>&1; then
+    sevenzip=$(cygpath -w "$(command -v 7z)")
+  fi
+  haze_run "${HAZE_PYTHON}" "${HAZE_UG_UTILS}/downloads.py" retrieve \
+    -i "${ini}" -c "${HAZE_DOWNLOAD_DIR}" --hide-progress-bar --components "${components[@]}"
+  haze_run "${HAZE_PYTHON}" "${HAZE_UG_UTILS}/downloads.py" unpack \
+    -i "${ini}" -c "${HAZE_DOWNLOAD_DIR}" --7z-path "${sevenzip}" --components "${components[@]}" -- "${HAZE_SRC_DIR}"
+
+  # Copy the libraries into the crates that declare them, instead of pointing
+  # their BUILD.gn files at the windows-rs checkout as upstream's patch does.
+  local vendor="${HAZE_SRC_DIR}/third_party/rust/chromium_crates_io/vendor"
+  local target
+  for target in x86_64_msvc i686_msvc aarch64_msvc; do
+    mkdir -p "${vendor}/windows_${target}-v0_52/lib"
+    cp "${vendor}/windows-rs-0.52.0/crates/targets/${target}/lib/windows.0.52.0.lib" \
+      "${vendor}/windows_${target}-v0_52/lib/"
+  done
+  rm -rf "${vendor}/windows-rs-0.52.0"
+  haze_stamp_mark windeps
 }
 
 # Applied with patch(1), as ungoogled's patches.py would, but from Haze's own

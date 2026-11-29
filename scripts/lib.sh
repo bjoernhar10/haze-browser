@@ -31,6 +31,7 @@ HAZE_UG_UTILS="${HAZE_UNGOOGLED_DIR}/utils"
 # patches/ungoogled-windows.series.
 HAZE_UNGOOGLED_WIN_DIR="${HAZE_ROOT}/ungoogled-chromium-windows"
 HAZE_UNGOOGLED_WIN_SERIES="${HAZE_ROOT}/patches/ungoogled-windows.series"
+HAZE_UNGOOGLED_WIN_DOWNLOADS="${HAZE_ROOT}/patches/ungoogled-windows.downloads"
 HAZE_OVERLAY_DIR="${HAZE_ROOT}/overlay"
 HAZE_PATCHES_DIR="${HAZE_ROOT}/patches"
 HAZE_SERIES_FILE="${HAZE_PATCHES_DIR}/series"

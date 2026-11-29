@@ -50,6 +50,14 @@ machine here and a full build blocks the laptop for most of a day.
     substitution, as upstream does. All 20 Haze patches still apply on top
     (checked against a scratch index). Its behaviour patches are listed in
     `docs/PRIVACY.md` and wait for a decision.
+  - The source tarball has no Windows-only DEPS, and pruning removes the
+    import libraries of the vendored `windows_*_msvc` Rust crates.
+    `prepare.sh` fetches the sections of ungoogled-chromium-windows'
+    `downloads.ini` listed in `patches/ungoogled-windows.downloads`
+    (DirectX headers, WebAuthn, multimedia redirection, windows-rs 0.52.0)
+    and copies the three `windows.0.52.0.lib` back into their crates.
+    windows-rs is checked against the sha512 in that file; the other three
+    are pinned only by the commit in their GitHub URL.
 
 **How to test**
 
