@@ -177,6 +177,7 @@ Chromium's on purpose: a Haze value would be a fingerprinting signal.
 | 19 | `core/pack-hazes-ui-strings-into-the-locale-paks.patch` | core | Pack Haze's UI strings into the locale paks | no |
 | 20 | `ui/add-copy-clean-link-to-the-link-context-menu.patch` | ui | Add "Copy clean link" to the link context menu | no |
 | 21 | `win/build-windows-message-tables-with-mc-exe.patch` | win | Build Windows message tables with mc.exe | no |
+| 22 | `mac/skip-the-screen-ai-sandbox-setup-when-screen-ai-is-not-built.patch` | mac | Skip the Screen AI sandbox setup when Screen AI is not built | yes |
 
 One dep line in `chrome/browser/BUILD.gn` adds `//haze` to the browser's
 `deps`, which puts `overlay/BUILD.gn`'s `group("haze")` in the build graph.

@@ -113,6 +113,19 @@ Haze.app` first) or `haze.exe` (Windows).
   ungoogled-windows' own patch to that file, and the whole series applies.
   The tree has to be built from the start for it, since a resumed tree
   keeps the patches it was made with.
+- macOS stage 3 stopped at the last big link: `libchrome_dll.dylib` had an
+  undefined `screen_ai::ScreenAIInstallState::GetInstance()`. ungoogled's
+  disable-ai patch turns `enable_screen_ai_service` off, but the macOS-only
+  sandbox setup in `chrome_content_browser_client.cc` still calls it
+  (ungoogled-chromium-macos is at 157 and has no fix yet).
+  `mac/skip-the-screen-ai-sandbox-setup-when-screen-ai-is-not-built.patch`
+  puts that branch behind `ENABLE_SCREEN_AI_SERVICE`; `gn check` of
+  `//chrome/browser:core` is clean.
+- A resumed tree now catches up on patches appended to the series since it
+  was made (`ci.sh catch-up-patches`, recorded in
+  `build/stamps/patches.sha256`); a changed or reordered patch still means
+  building from scratch. Tested in a scratch repo: added patch applied,
+  second run a no-op, changed old patch refused.
 - The finishing stage now uploads the browser before the checks, and if a
   check fails it also hands the tree on, so a resumed run only redoes the
   checks. Before, that failure threw the built tree away.

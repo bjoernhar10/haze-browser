@@ -7,6 +7,9 @@
 #
 #   scripts/ci.sh pack FILE           build/ -> FILE, to hand to the next job
 #   scripts/ci.sh unpack FILE         FILE -> build/
+#   scripts/ci.sh stamp-patches       record the patches build/src has
+#   scripts/ci.sh catch-up-patches [COMMIT]
+#                                     apply patches added since then
 #   scripts/ci.sh bundle dev|release FILE
 #                                     the runnable browser, without objects
 #   scripts/ci.sh smoke dev|release DIR
@@ -79,6 +82,67 @@ unpack() {
   fi
   rm -f "${errors}" "${file}"
   haze_info "done in $(haze_elapsed "${started}")"
+}
+
+# "sha256  path" for each patch in the series, in order.
+patch_manifest() {
+  local p
+  while IFS= read -r p; do
+    case "${p}" in '' | '#'*) continue ;; esac
+    printf '%s  %s\n' "$(sha256 < "${HAZE_PATCHES_DIR}/${p}")" "${p}"
+  done < "${HAZE_SERIES_FILE}"
+}
+
+# The same, as the repo had it at COMMIT.
+patch_manifest_at() {
+  local commit="$1" p
+  git -C "${HAZE_ROOT}" show "${commit}:patches/series" | while IFS= read -r p; do
+    case "${p}" in '' | '#'*) continue ;; esac
+    printf '%s  %s\n' "$(git -C "${HAZE_ROOT}" show "${commit}:patches/${p}" | sha256)" "${p}"
+  done
+}
+
+sha256() {
+  if command -v sha256sum >/dev/null 2>&1; then
+    sha256sum | cut -d' ' -f1
+  else
+    shasum -a 256 | cut -d' ' -f1
+  fi
+}
+
+stamp_patches() {
+  mkdir -p "${HAZE_STAMP_DIR}"
+  patch_manifest > "${HAZE_STAMP_DIR}/patches.sha256"
+}
+
+# A tree handed on between jobs keeps the patches it was made with. When a
+# fix adds patches, the hours already built need not be thrown away: patches
+# appended to the series since are applied on top, and ninja rebuilds what
+# they touch. Any other change to the series means building from scratch.
+# Trees made before the stamp existed name the commit they were made from.
+catch_up_patches() {
+  local commit="${1:-}" stamp="${HAZE_STAMP_DIR}/patches.sha256" have want n p
+  if [ -f "${stamp}" ]; then
+    have=$(cat "${stamp}")
+  elif [ -n "${commit}" ]; then
+    have=$(patch_manifest_at "${commit}")
+  else
+    haze_die "the tree does not record its patches; pass the commit it was made from"
+  fi
+  want=$(patch_manifest)
+  n=$(printf '%s\n' "${have}" | wc -l)
+  if [ "$(printf '%s\n' "${want}" | head -n "${n}")" != "${have}" ]; then
+    haze_die "patches changed since this tree was made, not only added; build from scratch"
+  fi
+  while IFS= read -r p; do
+    [ -n "${p}" ] || continue
+    p=${p#*  }
+    haze_step "applying ${p}"
+    patch -p1 --forward --no-backup-if-mismatch --batch -d "${HAZE_SRC_DIR}" \
+      < "${HAZE_PATCHES_DIR}/${p}"
+  done <<< "$(printf '%s\n' "${want}" | tail -n "+$(( n + 1 ))")"
+  mkdir -p "${HAZE_STAMP_DIR}"
+  printf '%s\n' "${want}" > "${stamp}"
 }
 
 out_dir() {
@@ -192,9 +256,11 @@ main() {
   case "${1:-}" in
     pack) [ "$#" -eq 2 ] || haze_die "usage: scripts/ci.sh pack FILE"; pack "$2" ;;
     unpack) [ "$#" -eq 2 ] || haze_die "usage: scripts/ci.sh unpack FILE"; unpack "$2" ;;
+    stamp-patches) stamp_patches ;;
+    catch-up-patches) catch_up_patches "${2:-}" ;;
     bundle) [ "$#" -eq 3 ] || haze_die "usage: scripts/ci.sh bundle dev|release FILE"; bundle "$2" "$3" ;;
     smoke) [ "$#" -eq 3 ] || haze_die "usage: scripts/ci.sh smoke dev|release DIR"; smoke "$2" "$3" ;;
-    *) haze_die "usage: scripts/ci.sh pack|unpack|bundle|smoke ..." ;;
+    *) haze_die "usage: scripts/ci.sh pack|unpack|stamp-patches|catch-up-patches|bundle|smoke ..." ;;
   esac
 }
 

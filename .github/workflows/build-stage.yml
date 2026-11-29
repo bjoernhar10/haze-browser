@@ -192,6 +192,7 @@ jobs:
           scripts/fetch.sh
           scripts/prepare.sh
           scripts/patch.sh apply
+          scripts/ci.sh stamp-patches
           # The baseline repo is only for writing patches, which CI never
           # does, and would add gigabytes to every hand-over.
           rm -rf build/src/.git
@@ -217,6 +218,22 @@ jobs:
           fi
           scripts/ci.sh unpack "$1"
           rm -rf "${RUNNER_TEMP}/state"
+
+      # Patches added since the tree was made (a fix after a hand-over) go on
+      # top. A tree from before the stamp existed was made from the commit
+      # of the run that left it.
+      - name: Catch up on new patches
+        if: steps.clock.outputs.fresh == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FROM_RUN: ${{ steps.clock.outputs.from_run }}
+        run: |
+          commit=''
+          if [ ! -f build/stamps/patches.sha256 ]; then
+            commit=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${FROM_RUN}" -q .head_sha)
+            git fetch -q --depth=1 origin "${commit}"
+          fi
+          scripts/ci.sh catch-up-patches ${commit}
 
       # The runner image has Visual Studio 2026 but not necessarily the
       # Windows SDK this Chromium pins in build/vs_toolchain.py. winget finds
