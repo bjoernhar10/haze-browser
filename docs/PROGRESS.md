@@ -98,6 +98,10 @@ Haze.app` first) or `haze.exe` (Windows).
   23.10+ the Linux package needs an AppArmor profile that allows `userns`
   for the Haze binary, as distro Chromium packages ship one (packaging
   step).
+- Linux dev, run 46268621488 (2026-11-29): built, `haze_unittests` 28/28,
+  Haze starts with its sandbox (window "about:blank - Haze", profile in
+  `~/.config/haze`), netcheck after 300 s idle: 0 requests. Artifact
+  `haze-linux-dev.tar.gz`, 516 MB.
 - The finishing stage now uploads the browser before the checks, and if a
   check fails it also hands the tree on, so a resumed run only redoes the
   checks. Before, that failure threw the built tree away.
