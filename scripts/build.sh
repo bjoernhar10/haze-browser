@@ -138,7 +138,13 @@ ensure_toolchain() {
       # //base/test pulls these into every test binary on Linux.
       ensure_test_fonts
       ;;
-    mac) ensure_xcode ;;
+    mac)
+      ensure_xcode
+      # The Apple linker driver reads every dylib's exports with llvm-otool,
+      # which is not in the clang package but in its own. DEPS fetches it
+      # on every Mac host, unconditionally.
+      haze_run python3 ./tools/clang/scripts/update.py --package=objdump
+      ;;
   esac
 
   # Pruning removed Chromium's bundled python, but .gn sets script_executable to
