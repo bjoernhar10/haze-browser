@@ -102,6 +102,17 @@ Haze.app` first) or `haze.exe` (Windows).
   Haze starts with its sandbox (window "about:blank - Haze", profile in
   `~/.config/haze`), netcheck after 300 s idle: 0 requests. Artifact
   `haze-linux-dev.tar.gz`, 516 MB.
+- Windows stage 2 stopped at `eventlog_messages.res`: ungoogled prunes
+  the checked-in message tables (`third_party/win_build_output/mc/**/*.bin`)
+  and `build/win/message_compiler.py` only copies those (it runs mc.exe
+  only for SDK 10.0.22621, and then into a temp dir it deletes).
+  ungoogled-chromium-windows gets around it with its event log patch,
+  which also changes behaviour and waits for a decision (`docs/PRIVACY.md`).
+  `win/build-windows-message-tables-with-mc-exe.patch` keeps the behaviour
+  and has mc.exe build the tables. Checked: it applies after
+  ungoogled-windows' own patch to that file, and the whole series applies.
+  The tree has to be built from the start for it, since a resumed tree
+  keeps the patches it was made with.
 - The finishing stage now uploads the browser before the checks, and if a
   check fails it also hands the tree on, so a resumed run only redoes the
   checks. Before, that failure threw the built tree away.

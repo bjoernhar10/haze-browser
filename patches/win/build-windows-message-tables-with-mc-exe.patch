@@ -1,0 +1,48 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Haze <patches@haze.invalid>
+Date: Sun, 29 Nov 2026 19:05:06 +0100
+Subject: [PATCH] Build Windows message tables with mc.exe
+
+Why: ungoogled-chromium prunes the checked-in message tables in
+third_party/win_build_output, and message_compiler.py only copies those,
+so rc.exe fails on the event log resources. Run mc.exe whatever its
+version and keep its tables next to the generated .rc.
+Security-relevant: no
+Area: win
+---
+ build/win/message_compiler.py | 10 ++++++++--
+ 1 file changed, 8 insertions(+), 2 deletions(-)
+
+diff --git a/build/win/message_compiler.py b/build/win/message_compiler.py
+index ee36397..99e18b1 100644
+--- a/build/win/message_compiler.py
++++ b/build/win/message_compiler.py
+@@ -78,13 +78,14 @@ def main():
+         version = re.search(
+             rb'Message Compiler\s+Version (\S+)', mc_help
+         ).group(1)
+-        if version != b'10.0.22621':
+-            return
++        # Haze: no early out. ungoogled-chromium prunes the checked-in message
++        # tables (*.bin), so mc.exe's own are needed whatever its version.
+ 
+     # mc writes to stderr, so this explicitly redirects to stdout and eats it.
+     try:
+         tmp_dir = tempfile.mkdtemp()
+         delete_tmp_dir = True
++        out_dir = header_dir
+         if header_dir:
+             rest[rest.index('-h') + 1] = tmp_dir
+             header_dir = tmp_dir
+@@ -167,6 +168,11 @@ def main():
+     except subprocess.CalledProcessError as e:
+         print(e.output)
+         sys.exit(e.returncode)
++    else:
++        # Haze: the .rc next to the checked-in header names these tables.
++        for name in os.listdir(tmp_dir):
++            if name.lower().endswith('.bin'):
++                shutil.copy(os.path.join(tmp_dir, name), out_dir)
+     finally:
+         if os.path.exists(tmp_dir) and delete_tmp_dir:
+             shutil.rmtree(tmp_dir)

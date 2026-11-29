@@ -18,3 +18,4 @@ privacy/upgrade-dns-to-dns-over-https-automatically.patch
 privacy/add-hazes-tracking-parameter-throttle-to-main-frame-navigati.patch
 core/pack-hazes-ui-strings-into-the-locale-paks.patch
 ui/add-copy-clean-link-to-the-link-context-menu.patch
+win/build-windows-message-tables-with-mc-exe.patch

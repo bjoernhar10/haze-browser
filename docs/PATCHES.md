@@ -176,6 +176,7 @@ Chromium's on purpose: a Haze value would be a fingerprinting signal.
 | 18 | `privacy/add-hazes-tracking-parameter-throttle-to-main-frame-navigati.patch` | privacy | Add Haze's tracking parameter throttle to main frame navigations | no |
 | 19 | `core/pack-hazes-ui-strings-into-the-locale-paks.patch` | core | Pack Haze's UI strings into the locale paks | no |
 | 20 | `ui/add-copy-clean-link-to-the-link-context-menu.patch` | ui | Add "Copy clean link" to the link context menu | no |
+| 21 | `win/build-windows-message-tables-with-mc-exe.patch` | win | Build Windows message tables with mc.exe | no |
 
 One dep line in `chrome/browser/BUILD.gn` adds `//haze` to the browser's
 `deps`, which puts `overlay/BUILD.gn`'s `group("haze")` in the build graph.
