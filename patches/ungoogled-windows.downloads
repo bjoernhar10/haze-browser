@@ -14,3 +14,6 @@ multimedia-redirection
 # windows-rs 0.52.0, for the import libraries pruning removes from the
 # vendored windows_*_msvc-v0_52 crates (lib/windows.0.52.0.lib).
 rust-windows-create
+# third_party/gperf/bin/gperf.exe (a git DEPS entry on Windows), which Blink
+# runs to generate its lookup tables.
+gperf

@@ -452,6 +452,7 @@ generate() {
 compile() {
   haze_step "ninja: $*"
   cd "${HAZE_SRC_DIR}"
+  haze_run "${HAZE_PYTHON}" -I "${HAZE_SCRIPTS_DIR}/check_sources.py" ninja "${OUT_DIR}" "$@"
   if [ -z "${HAZE_BUILD_DEADLINE:-}" ]; then
     haze_run ninja -C "${OUT_DIR}" -j "$(haze_jobs)" "$@"
     return 0

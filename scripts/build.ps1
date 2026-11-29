@@ -388,6 +388,8 @@ function Invoke-GnGen {
 function Invoke-Ninja {
   $jobs = $env:HAZE_JOBS ? $env:HAZE_JOBS : [Environment]::ProcessorCount
   Write-Step "ninja: $($Targets -join ' ')"
+  # Every missing source file at once, instead of one per failed build.
+  Invoke-Native $Python (@('-I', (Join-Path $ScriptsDir 'check_sources.py'), $Ninja, $OutDir) + $Targets)
   $ninjaArgs = @('-C', $OutDir, '-j', "$jobs") + $Targets
   if (-not $env:HAZE_BUILD_DEADLINE) {
     Invoke-Native $Ninja $ninjaArgs

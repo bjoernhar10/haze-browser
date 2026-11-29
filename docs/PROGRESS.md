@@ -54,10 +54,16 @@ machine here and a full build blocks the laptop for most of a day.
     import libraries of the vendored `windows_*_msvc` Rust crates.
     `prepare.sh` fetches the sections of ungoogled-chromium-windows'
     `downloads.ini` listed in `patches/ungoogled-windows.downloads`
-    (DirectX headers, WebAuthn, multimedia redirection, windows-rs 0.52.0)
+    (DirectX headers, WebAuthn, multimedia redirection, windows-rs 0.52.0,
+    gperf)
     and copies the three `windows.0.52.0.lib` back into their crates.
-    windows-rs is checked against the sha512 in that file; the other three
+    windows-rs and gperf are checked against the sha512 in that file; the
+    other three
     are pinned only by the commit in their GitHub URL.
+  - Each of those gaps cost a CI round trip, since ninja stops at the first
+    missing file. `scripts/check_sources.py` now runs before ninja in
+    `build.sh` and `build.ps1` and lists every missing source file of the
+    targets at once (`ninja -t inputs`, about 8 s).
 
 **How to test**
 
