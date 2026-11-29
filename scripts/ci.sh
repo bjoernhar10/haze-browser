@@ -45,20 +45,39 @@ pack() {
   haze_info "$(haze_disk_usage "${file}") in $(haze_elapsed "${started}")"
 }
 
-unpack() {
+decompress() {
   local file="$1" magic
+  magic=$(od -An -tx1 -N4 "${file}" | tr -d ' \n')
+  case "${magic}" in
+    28b52ffd) zstd -d -q -c "${file}" ;;
+    1f8b*) gzip -d -c "${file}" ;;
+    *) haze_die "${file} is neither zstd nor gzip" ;;
+  esac
+}
+
+# Git Bash's tar makes a symlink by copying its target, which fails when the
+# target comes later in the archive. Such links are made again in a second
+# pass, once every target exists; any other tar error still fails.
+unpack() {
+  local file="$1" errors started
   haze_require_file "${file}"
   haze_step "unpacking ${file} into build/"
   mkdir -p "${HAZE_BUILD_DIR}"
-  magic=$(od -An -tx1 -N4 "${file}" | tr -d ' \n')
-  local started
+  errors=$(mktemp)
   started=$(haze_now)
-  case "${magic}" in
-    28b52ffd) zstd -d -q -c "${file}" | tar -C "${HAZE_BUILD_DIR}" -xf - ;;
-    1f8b*) gzip -d -c "${file}" | tar -C "${HAZE_BUILD_DIR}" -xf - ;;
-    *) haze_die "${file} is neither zstd nor gzip" ;;
-  esac
-  rm -f "${file}"
+  if ! decompress "${file}" | tar -C "${HAZE_BUILD_DIR}" -xf - 2> "${errors}"; then
+    local links
+    links=$(sed -n 's/^tar: \(.*\): Cannot create symlink to .*/\1/p' "${errors}")
+    if grep -v -e ': Cannot create symlink to ' -e 'Exiting with failure status' "${errors}" >&2 \
+      || [ -z "${links}" ]; then
+      rm -f "${errors}"
+      haze_die "could not unpack ${file}"
+    fi
+    haze_info "making $(printf '%s\n' "${links}" | wc -l) symlinks whose targets came later"
+    printf '%s\n' "${links}" > "${errors}"
+    decompress "${file}" | tar -C "${HAZE_BUILD_DIR}" -xf - -T "${errors}"
+  fi
+  rm -f "${errors}" "${file}"
   haze_info "done in $(haze_elapsed "${started}")"
 }
 

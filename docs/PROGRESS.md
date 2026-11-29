@@ -68,11 +68,22 @@ machine here and a full build blocks the laptop for most of a day.
     missing file. `scripts/check_sources.py` now runs before ninja in
     `build.sh` and `build.ps1` and lists every missing source file of the
     targets at once (`ninja -t inputs`, about 8 s).
+- The first hand-overs found two more:
+  - With `archive: false`, upload-artifact names the artifact after the
+    file and ignores `name:`, so every stage uploaded `state.pack` and the
+    next one found nothing. The file is now `state-<platform>-<config>-<n>.pack`.
+  - Git Bash's tar makes a symlink by copying its target and fails when the
+    target comes later in the archive (23 links in the tree, among them
+    LICENSE files). `ci.sh unpack` makes those in a second pass.
+- `resume_run` and `resume_artifact` (manual runs, one platform) continue
+  from a tree an earlier run left, so a fix after a hand-over does not cost
+  the hours already built. After stage 1, Linux and macOS were at about
+  45 % of the dev build, Windows at 55 %.
 
 **How to test**
 
 Actions tab → Build → Run workflow, or push. A stage that hands on shows
-`done=false` and a `state-…` artifact; the last one shows the browser
+`done=false` and a `state-…pack` artifact; the last one shows the browser
 artifact. To try the result: download it, `tar -xzf`, run `./chrome`
 (Linux), `Haze.app` (macOS; unsigned, so `xattr -dr com.apple.quarantine
 Haze.app` first) or `haze.exe` (Windows).
