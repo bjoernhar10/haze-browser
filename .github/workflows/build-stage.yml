@@ -81,12 +81,13 @@ jobs:
 
       # checkout fetches the submodule's commit without its tags, but the
       # scripts name the ungoogled-chromium release by its tag. Tag the commit
-      # locally with the name upstream gives it.
+      # locally with the name upstream gives it. awk reads to the end: leaving
+      # early would kill ls-remote with SIGPIPE, which pipefail reports.
       - name: Tag the ungoogled-chromium commit
         run: |
           head=$(git -C ungoogled-chromium rev-parse HEAD)
           tag=$(git -C ungoogled-chromium ls-remote --tags origin \
-            | awk -v head="${head}" '$1 == head { sub("refs/tags/", "", $2); sub(/\^\{\}$/, "", $2); print $2; exit }')
+            | awk -v head="${head}" '$1 == head { sub("refs/tags/", "", $2); sub(/\^\{\}$/, "", $2); if (!found++) print $2 }')
           if [ -z "${tag}" ]; then
             echo "::error::no ungoogled-chromium tag points at ${head}"
             exit 1
