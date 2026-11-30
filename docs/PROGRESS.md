@@ -126,6 +126,12 @@ Haze.app` first) or `haze.exe` (Windows).
   `build/stamps/patches.sha256`); a changed or reordered patch still means
   building from scratch. Tested in a scratch repo: added patch applied,
   second run a no-op, changed old patch refused.
+- macOS dev, run 46302718785 (2026-11-30, resumed from stage 2 of run
+  46251607032): the catch-up step applied the win and mac patches, the
+  link went through, `haze_unittests` all passed, Haze starts with its
+  window (menu bar "Haze", tab about:blank). Artifact `haze-mac-dev.tar.gz`,
+  477 MB. The netcheck only runs on Linux in CI; on macOS it is still to
+  do, as are the Dock, the About page and signing on a real Mac.
 - The finishing stage now uploads the browser before the checks, and if a
   check fails it also hands the tree on, so a resumed run only redoes the
   checks. Before, that failure threw the built tree away.
