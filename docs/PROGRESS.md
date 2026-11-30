@@ -154,6 +154,13 @@ Haze.app` first) or `haze.exe` (Windows).
   `CHECK(!IsProcessBackgrounded())`: the test process ran below normal
   priority on the runner. The step now raises its PowerShell to normal
   priority first and logs what it was; the tests inherit it.
+- Windows dev, run 46421149160 (2026-11-30): "priority was BelowNormal"
+  confirmed the cause; `haze_unittests` all passed, `haze.exe` reports
+  "Haze 158.0.8127.88", window "about:blank - Haze", profile in
+  `%LOCALAPPDATA%\Haze\User Data`, Haze icon in the taskbar. Artifact
+  `haze-win-dev.tar.gz`, 829 MB. With that all three platforms build and
+  start on GitHub. Still to do on Windows: the netcheck (CI runs it on
+  Linux only), Mica and the look on a real machine.
 - A stage whose build fails now also hands its tree on (`done=failed`),
   so after a fix only the failed part is redone.
 - The finishing stage now uploads the browser before the checks, and if a
