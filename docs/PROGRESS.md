@@ -149,6 +149,11 @@ Haze.app` first) or `haze.exe` (Windows).
   46412624978). Bundling then failed: Git Bash's tar reads
   `D:\a\_temp/...` as a remote host "D". `ci.sh bundle` now writes
   through stdout, as `pack` already did.
+- Run 46417022950 bundled Windows (`haze-win-dev.tar.gz`, 829 MB), but
+  every unit test died in `TestSuite::Initialize` on
+  `CHECK(!IsProcessBackgrounded())`: the test process ran below normal
+  priority on the runner. The step now raises its PowerShell to normal
+  priority first and logs what it was; the tests inherit it.
 - A stage whose build fails now also hands its tree on (`done=failed`),
   so after a fix only the failed part is redone.
 - The finishing stage now uploads the browser before the checks, and if a

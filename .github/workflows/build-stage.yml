@@ -313,7 +313,10 @@ jobs:
         run: |
           out=build/src/out/$([ "${HAZE_CONFIG}" = dev ] && echo Dev || echo Release)
           if [ "${{ inputs.platform }}" = win ]; then
-            "${out}/haze_unittests.exe"
+            # On the runner the tests started below normal priority, and base's test
+            # suite CHECKs that it is not backgrounded. The tests inherit
+            # the priority of the shell that starts them.
+            pwsh -NoProfile -Command "\$p = Get-Process -Id \$PID; Write-Host \"priority was \$(\$p.PriorityClass)\"; \$p.PriorityClass = 'Normal'; & '${out}/haze_unittests.exe'; exit \$LASTEXITCODE"
           else
             "${out}/haze_unittests"
           fi
