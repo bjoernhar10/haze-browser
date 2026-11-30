@@ -161,14 +161,15 @@ bundle() {
   out=$(out_dir "$1")
   haze_require_dir "${out}"
   haze_step "bundling ${out##*/} into ${file}"
-  tar -C "${out}" -czf "${file}" \
+  # tar writes to stdout: Git Bash's tar reads "D:\a\..." as host "D".
+  tar -C "${out}" -czf - \
     --exclude='./obj' --exclude='./gen' --exclude='./*_toolchain' \
     --exclude='./clang_*' --exclude='./host_*' --exclude='./pyproto' \
     --exclude='./initialexe' --exclude='./*.ninja' --exclude='./.ninja_*' \
     --exclude='*.TOC' --exclude='*.lib' --exclude='*.exp' --exclude='*.ilk' \
     --exclude='*.pdb' --exclude='*.rsp' --exclude='*.stamp' \
     --exclude='./toolchain.ninja' --exclude='./build.ninja.d' \
-    .
+    . > "${file}"
   haze_info "$(haze_disk_usage "${file}")"
 }
 
