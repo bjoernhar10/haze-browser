@@ -288,7 +288,10 @@ jobs:
                 exit 1
               fi
               ;;
-            *) exit "${status}" ;;
+            *)
+              echo 'done=failed' >> "${GITHUB_OUTPUT}"
+              exit "${status}"
+              ;;
           esac
 
       - name: Bundle the browser
@@ -334,14 +337,14 @@ jobs:
           cp build/profiles/netcheck-*/report.txt "${RUNNER_TEMP}/checks/netcheck.txt" || true
           exit "${status}"
 
-      # The tree also goes on when ninja finished but a check failed, so a run
-      # with resume_run can redo the checks without building again.
+      # The tree also goes on when a check or the build itself failed, so a run
+      # with resume_run redoes only that part after the fix.
       - name: Pack the tree for the next stage
-        if: steps.build.outputs.done == 'false' || (failure() && steps.build.outputs.done == 'true')
+        if: steps.build.outputs.done == 'false' || (failure() && (steps.build.outputs.done == 'true' || steps.build.outputs.done == 'failed'))
         run: scripts/ci.sh pack "${RUNNER_TEMP}/${{ steps.clock.outputs.pack }}"
 
       - name: Upload the tree
-        if: steps.build.outputs.done == 'false' || (failure() && steps.build.outputs.done == 'true')
+        if: steps.build.outputs.done == 'false' || (failure() && (steps.build.outputs.done == 'true' || steps.build.outputs.done == 'failed'))
         uses: actions/upload-artifact@v7
         with:
           name: ${{ steps.clock.outputs.pack }}

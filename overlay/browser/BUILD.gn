@@ -7,6 +7,11 @@ source_set("unit_tests") {
   sources = [ "privacy_defaults/privacy_defaults_unittest.cc" ]
   deps = [
     "//base",
+
+    # net:impl's other objects (profile_network_context_service and friends)
+    # need the rest of the browser. ELF and Mach-O linkers drop them unused;
+    # lld-link resolves every object first and fails without this.
+    "//chrome/browser",
     "//chrome/browser/net",
     "//chrome/browser/net:impl",
     "//chrome/browser/ui/webui/new_tab_page/composebox/variations",

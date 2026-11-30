@@ -132,6 +132,15 @@ Haze.app` first) or `haze.exe` (Windows).
   window (menu bar "Haze", tab about:blank). Artifact `haze-mac-dev.tar.gz`,
   477 MB. The netcheck only runs on Linux in CI; on macOS it is still to
   do, as are the Dock, the About page and signing on a real Mac.
+- Windows stage 3 (run 46293284048) got past the message tables, so the
+  mc.exe patch works, but stopped linking `haze_unittests.exe`:
+  `chrome/browser/net:impl`'s other objects need the rest of the browser.
+  ELF and Mach-O linkers never look at those unused objects, lld-link
+  resolves every object first. `haze/browser:unit_tests` now depends on
+  `//chrome/browser`, as Chromium's own unit tests do; `gn check` clean,
+  and every missing symbol's target is reachable from `haze_unittests`.
+- A stage whose build fails now also hands its tree on (`done=failed`),
+  so after a fix only the failed part is redone.
 - The finishing stage now uploads the browser before the checks, and if a
   check fails it also hands the tree on, so a resumed run only redoes the
   checks. Before, that failure threw the built tree away.
