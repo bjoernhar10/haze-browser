@@ -29,4 +29,16 @@ source_set("unit_tests") {
     "//testing/gtest",
     "//third_party/blink/public/common:headers",
   ]
+
+  # The browser's Windows code calls into chrome_elf.dll and the crash
+  # handler's exports, which a test binary gets as stubs, as Chromium's own
+  # unit tests do. The filesystem mojom is linked into chrome.dll through
+  # other targets than the extensions code that uses it.
+  if (is_win) {
+    deps += [
+      "//chrome/chrome_elf:test_stubs",
+      "//components/crash/core/app:test_support",
+      "//components/services/filesystem/public/mojom",
+    ]
+  }
 }

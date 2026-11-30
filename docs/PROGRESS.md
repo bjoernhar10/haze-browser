@@ -139,6 +139,12 @@ Haze.app` first) or `haze.exe` (Windows).
   resolves every object first. `haze/browser:unit_tests` now depends on
   `//chrome/browser`, as Chromium's own unit tests do; `gn check` clean,
   and every missing symbol's target is reachable from `haze_unittests`.
+- With `//chrome/browser` the Windows link went down to 14 undefined
+  symbols: chrome_elf.dll and crash handler exports, and the filesystem
+  mojom. On Windows the test now also takes `chrome_elf:test_stubs`,
+  `crash/core/app:test_support` and that mojom, as Chromium's unit tests
+  and `chrome/browser/ui/color` do. Checked with `gn check` on Linux only;
+  a Windows `gn gen` needs the Windows toolchain.
 - A stage whose build fails now also hands its tree on (`done=failed`),
   so after a fix only the failed part is redone.
 - The finishing stage now uploads the browser before the checks, and if a
