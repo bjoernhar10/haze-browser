@@ -2,11 +2,23 @@
 <!DOCTYPE translationbundle>
 <translationbundle lang="de">
 <translation id="1003499384289892435">Werbung und Tracker auf dieser Website blockieren</translation>
+<translation id="1181037720776840403">Entfernen</translation>
 <translation id="167047019709813264">{COUNT, plural,
           =0 {Auf dieser Seite nichts blockiert}
           =1 {1 Anfrage auf dieser Seite blockiert}
           other {# Anfragen auf dieser Seite blockiert}}</translation>
 <translation id="3195845168740336657">Shields-Einstellungen</translation>
+<translation id="4227281612067234804">Fragt den Server jeder Liste nach einer neueren Fassung. Aus: Haze behält die Listen, die es hat.</translation>
+<translation id="4447601884566582960">Gib eine http- oder https-Adresse ein</translation>
+<translation id="4516904298421534459">Filterlisten</translation>
+<translation id="4759297028981846215">Filterlisten wöchentlich aktualisieren</translation>
+<translation id="5259640313694423224">Liste per URL hinzufügen</translation>
+<translation id="5317780077021120954">Speichern</translation>
 <translation id="6303294677342628402">Shields</translation>
+<translation id="7171395061754171437">Eine Regel pro Zeile, in Filterlisten-Syntax</translation>
+<translation id="7628668784035830005">Websites mit ausgeschalteten Shields</translation>
 <translation id="7630214457764713113">Bereinigten Link kopieren</translation>
+<translation id="7656721520530864426">Keine Websites</translation>
+<translation id="7791543448312431591">Hinzufügen</translation>
+<translation id="7793698698010798013">Eigene Regeln</translation>
 </translationbundle>

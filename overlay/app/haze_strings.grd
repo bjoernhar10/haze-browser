@@ -137,6 +137,42 @@ rather than to a pseudo-translation.
       <message name="IDS_HAZE_SHIELDS_SETTINGS_LINK" desc="Link in the Shields bubble that opens the Shields page in Settings.">
         Shields settings
       </message>
+      <message name="IDS_HAZE_SHIELDS_SETTINGS_UPDATES" desc="Toggle on the Shields settings page. On: Haze asks each filter list's server once a week for a newer copy.">
+        Update filter lists weekly
+      </message>
+      <message name="IDS_HAZE_SHIELDS_SETTINGS_UPDATES_DESCRIPTION" desc="Explains the weekly filter list update toggle on the Shields settings page.">
+        Asks each list's own server for a newer copy. Off keeps the lists Haze has.
+      </message>
+      <message name="IDS_HAZE_SHIELDS_SETTINGS_LISTS" desc="Heading on the Shields settings page above the filter lists the content blocker uses, each with an on/off toggle.">
+        Filter lists
+      </message>
+      <message name="IDS_HAZE_SHIELDS_SETTINGS_ADD_LIST" desc="Label of a text field on the Shields settings page where the user enters the web address of an additional filter list.">
+        Add a list by URL
+      </message>
+      <message name="IDS_HAZE_SHIELDS_SETTINGS_ADD_LIST_INVALID" desc="Error under the add-a-list field on the Shields settings page when the entered text is not a web address.">
+        Enter an http or https address
+      </message>
+      <message name="IDS_HAZE_SHIELDS_SETTINGS_ADD" desc="Button on the Shields settings page that adds the filter list whose address the user entered.">
+        Add
+      </message>
+      <message name="IDS_HAZE_SHIELDS_SETTINGS_REMOVE" desc="Button label and tooltip on the Shields settings page that removes a filter list the user added, or a site from the exceptions.">
+        Remove
+      </message>
+      <message name="IDS_HAZE_SHIELDS_SETTINGS_RULES" desc="Heading on the Shields settings page above a text area where the user writes their own blocking rules.">
+        Your own rules
+      </message>
+      <message name="IDS_HAZE_SHIELDS_SETTINGS_RULES_DESCRIPTION" desc="Label of the text area for the user's own blocking rules on the Shields settings page.">
+        One rule per line, in filter list syntax
+      </message>
+      <message name="IDS_HAZE_SHIELDS_SETTINGS_SAVE" desc="Button on the Shields settings page that saves the user's own blocking rules.">
+        Save
+      </message>
+      <message name="IDS_HAZE_SHIELDS_SETTINGS_EXCEPTIONS" desc="Heading on the Shields settings page above the list of sites where the user turned the content blocker off.">
+        Sites with Shields off
+      </message>
+      <message name="IDS_HAZE_SHIELDS_SETTINGS_NO_EXCEPTIONS" desc="Shown on the Shields settings page when the user has not turned the content blocker off for any site.">
+        No sites
+      </message>
     </messages>
   </release>
 </grit>

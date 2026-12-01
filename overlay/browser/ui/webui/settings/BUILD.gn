@@ -1,0 +1,31 @@
+# Copyright 2026 The Haze Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+# chrome://settings/shields; the page itself is in
+# chrome/browser/resources/settings/haze_shields_page (a patch), since the
+# settings bundle is built from that directory.
+source_set("settings") {
+  sources = [
+    "shields_handler.cc",
+    "shields_handler.h",
+  ]
+  public_deps = [
+    "//base",
+    "//chrome/browser/ui/webui/settings:settings_page_ui_handler",
+    "//components/content_settings/core/browser",
+    "//components/prefs",
+  ]
+  deps = [
+    "//chrome/browser:browser_process",
+    "//chrome/browser/content_settings:content_settings_factory",
+    "//chrome/browser/profiles:profile",
+    "//components/content_settings/core/common",
+    "//content/public/browser",
+    "//haze/app:haze_strings",
+    "//haze/components/content_blocker:prefs",
+    "//haze/third_party/filter_lists:catalog",
+    "//ui/base",
+    "//url",
+  ]
+}
