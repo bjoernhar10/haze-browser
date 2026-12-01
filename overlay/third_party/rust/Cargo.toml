@@ -1,0 +1,24 @@
+# Copyright 2026 The Haze Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+# The crates.io crates Haze's own code uses directly, in the role
+# //third_party/rust/chromium_crates_io/Cargo.toml has for Chromium. This
+# package is never built; scripts/vendor_crates.py reads its resolved graph,
+# takes every crate Chromium already ships from //third_party/rust and
+# vendors the rest next to this file.
+
+[package]
+name = "haze_crates_io"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+path = "lib.rs"
+
+[dependencies]
+# The domain resolver comes from Chromium (net's registry_controlled_domains)
+# instead of adblock's embedded copy of the Public Suffix List, so there is one
+# list in the binary. single-thread: an Engine lives on one sequence.
+adblock = { version = "=0.13.6", default-features = false, features = ["full-regex-handling", "single-thread"] }

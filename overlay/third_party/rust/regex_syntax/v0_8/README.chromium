@@ -1,0 +1,11 @@
+Name: regex-syntax
+URL: https://crates.io/crates/regex-syntax
+Version: 0.8.11
+Revision: 140167995737fa11dfe11b8af8b9aa143b790b4e
+Update Mechanism: Manual (scripts/vendor_crates.py)
+License: Apache-2.0
+License File: //haze/third_party/rust/regex_syntax/v0_8/crate/LICENSE-APACHE
+Shipped: yes
+Security Critical: yes
+
+Description: A regular expression parser.

@@ -1,0 +1,11 @@
+Name: regex-automata
+URL: https://crates.io/crates/regex-automata
+Version: 0.4.18
+Revision: e6ad938198e68339a593f85d228f2d44cb54718f
+Update Mechanism: Manual (scripts/vendor_crates.py)
+License: Apache-2.0
+License File: //haze/third_party/rust/regex_automata/v0_4/crate/LICENSE-APACHE
+Shipped: yes
+Security Critical: yes
+
+Description: Automata construction and matching using regular expressions.

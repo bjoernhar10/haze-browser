@@ -1,0 +1,11 @@
+Name: base64
+URL: https://crates.io/crates/base64
+Version: 0.23.1
+Revision: 069bf7067b949f5c0a92b6ceb82492920502f2c2
+Update Mechanism: Manual (scripts/vendor_crates.py)
+License: Apache-2.0
+License File: //haze/third_party/rust/base64/v0_23/crate/LICENSE-APACHE
+Shipped: yes
+Security Critical: yes
+
+Description: encodes and decodes base64 as bytes or utf8

@@ -12,6 +12,10 @@ group("haze") {
   deps = [
     "//haze/app:haze_strings",
     "//haze/browser/tracking_params",
+
+    # Not called yet (the network hook is the next step), but in the build so
+    # it compiles with chrome everywhere and its crates are in chrome://credits.
+    "//haze/components/content_blocker",
     "//haze/components/prefs",
   ]
 }
@@ -20,6 +24,7 @@ test("haze_unittests") {
   deps = [
     "//base/test:run_all_unittests",
     "//haze/browser:unit_tests",
+    "//haze/components/content_blocker:unit_tests",
     "//haze/components/default_prefs:unit_tests",
     "//haze/components/tracking_params:unit_tests",
   ]

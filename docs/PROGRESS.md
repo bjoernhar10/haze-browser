@@ -2,6 +2,96 @@
 
 One entry per step: what is new, and how to test it.
 
+## Step 11 — Content blocker engine (2026-12-01)
+
+**What's new**
+
+- adblock-rust 0.13.6 (MPL-2.0) is vendored with the crates it needs that
+  Chromium does not ship, in `overlay/third_party/rust/<crate>/<epoch>/`
+  (built as `//haze/third_party/rust/...`): 18 crates, 12 MB of source.
+  Each has a `BUILD.gn` on Chromium's `cargo_crate` template and a
+  `README.chromium`, so all of them are in chrome://credits (checked with
+  `tools/licenses/licenses.py credits` for `//chrome:chrome`).
+- `scripts/vendor_crates.py` does what gnrt does for `//third_party/rust`
+  (gnrt only works there). It resolves `overlay/third_party/rust/Cargo.toml`,
+  pins the lock file to Chromium's versions where the requirements allow,
+  takes every crate Chromium ships and Haze may use from
+  `//third_party/rust`, and vendors the rest. `--check` fails when the tree
+  is out of date. Decisions it cannot make are in `vendor_config.toml`:
+  - serde_json comes from Chromium (1.0.151) although adblock asks for
+    1.0.154; adblock only calls `from_str` and `to_string`.
+  - Own copies of regex (Chromium's is test-only), memchr, aho-corasick,
+    regex-automata, regex-syntax and utf8_iter (only visible inside
+    `//third_party/rust`), and bitflags (Chromium builds it without serde).
+    They get their own rustc metadata, so they do not clash with Chromium's
+    copies in one binary.
+  - bitflags gets Chromium's serde as `serde_core`, which is only visible
+    inside `//third_party/rust`; serde re-exports what bitflags uses.
+  - The build scripts of flatbuffers and thiserror only probe the compiler
+    for nightly features and do not run.
+  - flatbuffers and seahash publish no license file: flatbuffers is
+    credited with `//third_party/flatbuffers/src/LICENSE` (same upstream
+    project), seahash with its upstream LICENSE in
+    `overlay/third_party/rust/licenses/seahash/`.
+- adblock is built without its embedded Public Suffix List. A cxx callback
+  uses Chromium's `registry_controlled_domains` instead, private registries
+  included, so there is one list in the binary.
+- `haze/components/content_blocker/`: `Engine::Create(lists)`,
+  `UseResources(json)` for $redirect resources, and
+  `Match(url, source_url, ResourceType)` returning allow, block or redirect
+  (a data: URL). The bridge is `engine.rs`; nothing outside the directory
+  sees it. One engine lives on one sequence (adblock's single-thread
+  build).
+- The component is in `group("haze")`, so it is linked with chrome on every
+  platform, but nothing calls it yet. No UI, no lists, no requests.
+
+**How to test**
+
+- `haze_unittests --gtest_filter='HazeContentBlocker*'`: 14 tests on a
+  small fixed list (hosts and subdomains, exceptions, `$important`,
+  `$third-party`, resource types, `$domain`, the Public Suffix List with
+  private registries, redirects with and without the resource, several
+  lists, invalid URLs and UTF-8). With the resolver switched to exclude
+  private registries, the PSL test fails, as it should.
+- `scripts/vendor_crates.py --check`.
+- Checked on Linux: `gn check //haze/*`, chrome and `haze_unittests` link,
+  all Haze unit tests pass, `patch.sh check`/`export` unchanged (no new
+  patches). Windows and macOS: the next CI run. The netcheck could not run
+  here (no Xvfb on this machine and Haze's window on the desktop was
+  closed); the CI's Linux stage runs it.
+
+**Where to hook into networking (proposal, waiting for a decision)**
+
+1. Browser process, URLLoaderFactory proxy (recommended).
+   `ContentBrowserClient::WillCreateURLLoaderFactory` puts a proxy in front
+   of every factory: documents, dedicated/shared/service workers,
+   navigations (subframes), prefetch; WebSockets through
+   `WillInterceptWebSocket`. For subresources through `factory_override`,
+   so the network service's own checks (initiator lock, ORB) still run
+   after it.
+   - Latency: a request's start goes renderer → browser → network service
+     instead of renderer → network service, plus a hop to the engine's
+     sequence and back. Response bodies stay in their data pipe, nothing is
+     copied. To be measured with the real lists.
+   - Memory: one engine for the whole browser.
+   - Process model: a compromised renderer cannot skip it, and requests
+     that do not come from a renderer are covered too. The engine parses
+     third-party list text in the privileged browser process; adblock-rust
+     is safe Rust apart from accessors for its own flatbuffers. Lists could
+     instead be compiled in a utility process and only the verified
+     flatbuffer loaded in the browser.
+   - This is the model Brave uses.
+2. Renderer, `URLLoaderThrottle` (through the renderer's throttle
+   provider), plus a `NavigationThrottle` in the browser for frames.
+   - Latency: lowest, the check happens before the request leaves the
+     renderer.
+   - Memory: an engine in every renderer process; adblock deserializes into
+     the heap, so the copies are not shared. With many tabs that is the
+     largest cost.
+   - Process model: lists must be pushed into every renderer on each
+     update, a compromised renderer can skip the check, and requests not
+     made by a renderer are not seen.
+
 ## CI — Builds on GitHub Actions (2026-11-29)
 
 Not a numbered step: Linux, Windows and macOS are now built on GitHub's

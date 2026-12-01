@@ -1,0 +1,42 @@
+# Copyright 2026 The Haze Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+# Decisions scripts/vendor_crates.py does not make on its own. It fails on any
+# case that needs one of these and has none, so a new dependency is looked at
+# instead of slipping in.
+
+# Chromium's copy is older than the version the lock file picked. The crate is
+# taken from Chromium anyway, as one copy in the binary beats two, when the
+# older version still builds and passes the tests.
+[accept_older]
+serde_json = "adblock 0.13.6 asks for >= 1.0.154, a routine bump; it only calls from_str and to_string, which 1.0.151 has."
+
+# Build scripts the vendored crates would run. They only probe the compiler, so
+# the result is written down here instead: an empty list means none of the
+# probed cfgs applies to Chromium's toolchain.
+[build_script.flatbuffers]
+cfgs = []
+reason = "Sets cfg(nightly) on a nightly rustc, which only adds an unsafe TrustedLen impl for an unstable trait; without it the crate is plain stable Rust."
+
+[build_script.thiserror]
+cfgs = []
+reason = "Probes for the unstable generic member access API, which thiserror then uses for backtraces; Haze does not need it."
+
+# A dependency the crate gets as another crate, under the original name.
+# Chromium's serde_core is only visible inside //third_party/rust, and serde
+# re-exports all of it that bitflags uses (de, Serialize, Deserialize, ...).
+[aliased_deps.bitflags]
+serde_core = "serde"
+
+# Crates published without a license file. The file named here is the same
+# project's license elsewhere in the tree, and README.chromium points at it.
+[license_file.flatbuffers]
+license = "Apache-2.0"
+file = "//third_party/flatbuffers/src/LICENSE"
+reason = "The crate is google/flatbuffers' Rust runtime; Chromium vendors the same repository in //third_party/flatbuffers/src."
+
+[license_file.seahash]
+license = "MIT"
+file = "//haze/third_party/rust/licenses/seahash/LICENSE"
+reason = "The published crate has no license file. licenses/seahash/LICENSE is LICENSE from the upstream repository (gitlab.redox-os.org/redox-os/seahash, master), unchanged."
