@@ -1,0 +1,541 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Haze <patches@haze.invalid>
+Date: Tue, 1 Dec 2026 15:13:50 +0100
+Subject: [PATCH] Add the Shields page to chrome://settings
+
+Why: The content blocker's lists, weekly updates, custom lists, own rules and site exceptions already have a handler, but settings never registers it, so chrome://settings/shields cannot open. This adds the page to the settings bundle and hooks the handler and its strings into settings.
+Security-relevant: no
+Area: ui
+---
+ chrome/browser/resources/settings/BUILD.gn            |   4 +
+ .../browser/resources/settings/ensure_lazy_loaded.ts  |   1 +
+ .../haze_shields_page/shields_browser_proxy.ts        |  72 +++++
+ .../settings/haze_shields_page/shields_page.css       |  22 ++
+ .../settings/haze_shields_page/shields_page.html.ts   |  91 +++++++
+ .../settings/haze_shields_page/shields_page.ts        | 136 ++++++++++
+ chrome/browser/resources/settings/lazy_load.ts        |   1 +
+ chrome/browser/resources/settings/route.ts            |   3 +
+ chrome/browser/resources/settings/router.ts           |   1 +
+ .../settings/settings_main/settings_main.html         |   6 +
+ .../settings/settings_menu/settings_menu.html         |   6 +
+ chrome/browser/ui/webui/settings/BUILD.gn             |   1 +
+ chrome/browser/ui/webui/settings/DEPS                 |   1 +
+ .../settings/settings_localized_strings_provider.cc   |   2 +
+ chrome/browser/ui/webui/settings/settings_ui.cc       |   2 +
+ 15 files changed, 349 insertions(+)
+
+diff --git a/chrome/browser/resources/settings/BUILD.gn b/chrome/browser/resources/settings/BUILD.gn
+index 480df5a..576ce51 100644
+--- a/chrome/browser/resources/settings/BUILD.gn
++++ b/chrome/browser/resources/settings/BUILD.gn
+@@ -295,6 +295,9 @@ build_webui("build") {
+     "glic_page/glic_subpage.html.ts",
+     "glic_page/glic_subpage.ts",
+     "global_scroll_target_mixin.ts",
++    "haze_shields_page/shields_browser_proxy.ts",
++    "haze_shields_page/shields_page.html.ts",
++    "haze_shields_page/shields_page.ts",
+     "i18n_setup.ts",
+     "icons.html.ts",
+     "lazy_load.ts",
+@@ -635,6 +638,7 @@ build_webui("build") {
+     "glic_page/glic_login_permissions_page.css",
+     "glic_page/glic_page.css",
+     "glic_page/glic_subpage.css",
++    "haze_shields_page/shields_page.css",
+     "languages_page/add_languages_dialog.css",
+     "languages_page/edit_dictionary_page.css",
+     "languages_page/languages_page.css",
+diff --git a/chrome/browser/resources/settings/ensure_lazy_loaded.ts b/chrome/browser/resources/settings/ensure_lazy_loaded.ts
+index b285da5..df9b895 100644
+--- a/chrome/browser/resources/settings/ensure_lazy_loaded.ts
++++ b/chrome/browser/resources/settings/ensure_lazy_loaded.ts
+@@ -23,6 +23,7 @@ export function ensureLazyLoaded(): Promise<void> {
+                             'settings-search-engines-page',
+                             'settings-a11y-page',
+                             'settings-downloads-page',
++                            'settings-haze-shields-page',
+                             // <if expr="not is_chromeos">
+                             'settings-languages-page',
+                             // </if>
+diff --git a/chrome/browser/resources/settings/haze_shields_page/shields_browser_proxy.ts b/chrome/browser/resources/settings/haze_shields_page/shields_browser_proxy.ts
+new file mode 100644
+index 0000000..5c871c6
+--- /dev/null
++++ b/chrome/browser/resources/settings/haze_shields_page/shields_browser_proxy.ts
+@@ -0,0 +1,72 @@
++// Copyright 2026 The Haze Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++import {sendWithPromise} from 'chrome://resources/js/cr.js';
++
++export interface FilterList {
++  id: string;
++  title: string;
++  enabled: boolean;
++}
++
++export interface ShieldsState {
++  updatesEnabled: boolean;
++  lists: FilterList[];
++  customListUrls: string[];
++  customRules: string;
++  // Sites where Shields are off, as content setting patterns.
++  exceptions: string[];
++}
++
++// Talks to haze::ShieldsHandler (//haze/browser/ui/webui/settings).
++export interface ShieldsBrowserProxy {
++  getShieldsState(): Promise<ShieldsState>;
++  setUpdatesEnabled(enabled: boolean): void;
++  setListEnabled(id: string, enabled: boolean): void;
++  // Resolves to false when `url` is not an http(s) address.
++  addCustomList(url: string): Promise<boolean>;
++  removeCustomList(url: string): void;
++  setCustomRules(rules: string): void;
++  removeException(pattern: string): void;
++}
++
++export class ShieldsBrowserProxyImpl implements ShieldsBrowserProxy {
++  getShieldsState() {
++    return sendWithPromise<ShieldsState>('hazeGetShieldsState');
++  }
++
++  setUpdatesEnabled(enabled: boolean) {
++    chrome.send('hazeSetUpdatesEnabled', [enabled]);
++  }
++
++  setListEnabled(id: string, enabled: boolean) {
++    chrome.send('hazeSetListEnabled', [id, enabled]);
++  }
++
++  addCustomList(url: string) {
++    return sendWithPromise<boolean>('hazeAddCustomList', url);
++  }
++
++  removeCustomList(url: string) {
++    chrome.send('hazeRemoveCustomList', [url]);
++  }
++
++  setCustomRules(rules: string) {
++    chrome.send('hazeSetCustomRules', [rules]);
++  }
++
++  removeException(pattern: string) {
++    chrome.send('hazeRemoveShieldsException', [pattern]);
++  }
++
++  static getInstance(): ShieldsBrowserProxy {
++    return instance || (instance = new ShieldsBrowserProxyImpl());
++  }
++
++  static setInstance(obj: ShieldsBrowserProxy) {
++    instance = obj;
++  }
++}
++
++let instance: ShieldsBrowserProxy|null = null;
+diff --git a/chrome/browser/resources/settings/haze_shields_page/shields_page.css b/chrome/browser/resources/settings/haze_shields_page/shields_page.css
+new file mode 100644
+index 0000000..6563264
+--- /dev/null
++++ b/chrome/browser/resources/settings/haze_shields_page/shields_page.css
+@@ -0,0 +1,22 @@
++/* Copyright 2026 The Haze Authors
++ * Use of this source code is governed by a BSD-style license that can be
++ * found in the LICENSE file. */
++
++/* #css_wrapper_metadata_start
++ * #type=style-lit
++ * #import=chrome://resources/cr_elements/cr_shared_style_lit.css.js
++ * #import=../settings_shared_lit.css.js
++ * #include=cr-shared-style-lit settings-shared-lit
++ * #css_wrapper_metadata_end */
++
++.url {
++  word-break: break-all;
++}
++
++cr-input + cr-button {
++  margin-inline-start: 8px;
++}
++
++.save {
++  justify-content: flex-end;
++}
+diff --git a/chrome/browser/resources/settings/haze_shields_page/shields_page.html.ts b/chrome/browser/resources/settings/haze_shields_page/shields_page.html.ts
+new file mode 100644
+index 0000000..d220305
+--- /dev/null
++++ b/chrome/browser/resources/settings/haze_shields_page/shields_page.html.ts
+@@ -0,0 +1,91 @@
++// Copyright 2026 The Haze Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++import {html} from 'chrome://resources/lit/v3_0/lit.rollup.js';
++
++import type {SettingsHazeShieldsPageElement} from './shields_page.js';
++
++export function getHtml(this: SettingsHazeShieldsPageElement) {
++  return html`<!--_html_template_start_-->
++<settings-section page-title="$i18n{hazeShieldsPageTitle}"
++    class="cr-centered-card-container">
++  <div class="cr-row first">
++    <div class="flex cr-padded-text" id="updatesLabel">
++      <div>$i18n{hazeShieldsUpdates}</div>
++      <div class="secondary">$i18n{hazeShieldsUpdatesDescription}</div>
++    </div>
++    <cr-toggle aria-labelledby="updatesLabel"
++        ?checked="${this.state_?.updatesEnabled}"
++        @change="${this.onUpdatesChange_}">
++    </cr-toggle>
++  </div>
++
++  <div class="cr-row continuation">
++    <h2 class="cr-title-text">$i18n{hazeShieldsLists}</h2>
++  </div>
++  ${(this.state_?.lists || []).map(list => html`
++    <div class="cr-row">
++      <div class="flex cr-padded-text">${list.title}</div>
++      <cr-toggle aria-label="${list.title}" ?checked="${list.enabled}"
++          @change="${(e: CustomEvent<boolean>) => this.onListChange_(list, e)}">
++      </cr-toggle>
++    </div>
++  `)}
++  ${(this.state_?.customListUrls || []).map(url => html`
++    <div class="cr-row">
++      <div class="flex cr-padded-text url">${url}</div>
++      <cr-icon-button class="icon-clear" title="$i18n{hazeShieldsRemove}"
++          aria-label="$i18n{hazeShieldsRemove}"
++          @click="${() => this.onRemoveListClick_(url)}">
++      </cr-icon-button>
++    </div>
++  `)}
++  <div class="cr-row">
++    <cr-input class="flex" label="$i18n{hazeShieldsAddList}"
++        placeholder="https://" type="url" .value="${this.newListUrl_}"
++        ?invalid="${this.newListInvalid_}"
++        error-message="$i18n{hazeShieldsAddListInvalid}"
++        @value-changed="${this.onNewListInput_}">
++    </cr-input>
++    <cr-button ?disabled="${!this.newListUrl_}"
++        @click="${this.onAddListClick_}">
++      $i18n{hazeShieldsAdd}
++    </cr-button>
++  </div>
++
++  <div class="cr-row continuation">
++    <h2 class="cr-title-text">$i18n{hazeShieldsRules}</h2>
++  </div>
++  <div class="cr-row continuation rules">
++    <cr-textarea class="flex" label="$i18n{hazeShieldsRulesDescription}"
++        rows="6" spellcheck="false" .value="${this.rules_}"
++        @value-changed="${this.onRulesInput_}">
++    </cr-textarea>
++  </div>
++  <div class="cr-row continuation save">
++    <cr-button class="action-button" ?disabled="${this.rulesUnchanged_()}"
++        @click="${this.onSaveRulesClick_}">
++      $i18n{hazeShieldsSave}
++    </cr-button>
++  </div>
++
++  <div class="cr-row continuation">
++    <h2 class="cr-title-text">$i18n{hazeShieldsExceptions}</h2>
++  </div>
++  ${this.state_?.exceptions.length ? this.state_.exceptions.map(pattern => html`
++    <div class="cr-row">
++      <div class="flex cr-padded-text url">${pattern}</div>
++      <cr-icon-button class="icon-clear" title="$i18n{hazeShieldsRemove}"
++          aria-label="$i18n{hazeShieldsRemove}"
++          @click="${() => this.onRemoveExceptionClick_(pattern)}">
++      </cr-icon-button>
++    </div>
++  `) : html`
++    <div class="cr-row">
++      <div class="secondary">$i18n{hazeShieldsNoExceptions}</div>
++    </div>
++  `}
++</settings-section>
++<!--_html_template_end_-->`;
++}
+diff --git a/chrome/browser/resources/settings/haze_shields_page/shields_page.ts b/chrome/browser/resources/settings/haze_shields_page/shields_page.ts
+new file mode 100644
+index 0000000..96c066d
+--- /dev/null
++++ b/chrome/browser/resources/settings/haze_shields_page/shields_page.ts
+@@ -0,0 +1,136 @@
++// Copyright 2026 The Haze Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++/**
++ * @fileoverview 'settings-haze-shields-page': the content blocker's settings.
++ * Filter lists on and off, weekly updates, lists by URL, the user's own rules,
++ * and the sites where Shields are off. The settings live in local state
++ * (one engine for the whole browser), so they go through
++ * haze::ShieldsHandler rather than settingsPrivate.
++ */
++import 'chrome://resources/cr_elements/cr_button/cr_button.js';
++import 'chrome://resources/cr_elements/cr_icon_button/cr_icon_button.js';
++import 'chrome://resources/cr_elements/cr_input/cr_input.js';
++import 'chrome://resources/cr_elements/cr_textarea/cr_textarea.js';
++import 'chrome://resources/cr_elements/cr_toggle/cr_toggle.js';
++import 'chrome://resources/cr_elements/icons.html.js';
++import '../settings_page/settings_section.js';
++
++import {WebUiListenerMixinLit} from 'chrome://resources/cr_elements/web_ui_listener_mixin_lit.js';
++import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
++
++import {getSearchManager} from '../search_settings.js';
++import type {SettingsPlugin} from '../settings_main/settings_plugin.js';
++
++import type {FilterList, ShieldsBrowserProxy, ShieldsState} from './shields_browser_proxy.js';
++import {ShieldsBrowserProxyImpl} from './shields_browser_proxy.js';
++import {getCss} from './shields_page.css.js';
++import {getHtml} from './shields_page.html.js';
++
++const SettingsHazeShieldsPageElementBase = WebUiListenerMixinLit(CrLitElement);
++
++export class SettingsHazeShieldsPageElement extends
++    SettingsHazeShieldsPageElementBase implements SettingsPlugin {
++  static get is() {
++    return 'settings-haze-shields-page';
++  }
++
++  static override get styles() {
++    return getCss();
++  }
++
++  override render() {
++    return getHtml.bind(this)();
++  }
++
++  static override get properties() {
++    return {
++      state_: {type: Object},
++      newListUrl_: {type: String},
++      newListInvalid_: {type: Boolean},
++      rules_: {type: String},
++    };
++  }
++
++  protected accessor state_: ShieldsState|null = null;
++  protected accessor newListUrl_: string = '';
++  protected accessor newListInvalid_: boolean = false;
++  protected accessor rules_: string = '';
++
++  private browserProxy_: ShieldsBrowserProxy =
++      ShieldsBrowserProxyImpl.getInstance();
++
++  override firstUpdated() {
++    this.addWebUiListener(
++        'haze-shields-state-changed',
++        (state: ShieldsState) => this.onStateChanged_(state));
++    this.browserProxy_.getShieldsState().then(
++        state => this.onStateChanged_(state));
++  }
++
++  private onStateChanged_(state: ShieldsState) {
++    // Keep what the user is typing; take the saved rules otherwise.
++    if (!this.state_ || this.rules_ === this.state_.customRules) {
++      this.rules_ = state.customRules;
++    }
++    this.state_ = state;
++  }
++
++  protected onUpdatesChange_(e: CustomEvent<boolean>) {
++    this.browserProxy_.setUpdatesEnabled(e.detail);
++  }
++
++  protected onListChange_(list: FilterList, e: CustomEvent<boolean>) {
++    this.browserProxy_.setListEnabled(list.id, e.detail);
++  }
++
++  protected onNewListInput_(e: CustomEvent<{value: string}>) {
++    this.newListUrl_ = e.detail.value;
++    this.newListInvalid_ = false;
++  }
++
++  protected async onAddListClick_() {
++    const added =
++        await this.browserProxy_.addCustomList(this.newListUrl_.trim());
++    this.newListInvalid_ = !added;
++    if (added) {
++      this.newListUrl_ = '';
++    }
++  }
++
++  protected onRemoveListClick_(url: string) {
++    this.browserProxy_.removeCustomList(url);
++  }
++
++  protected onRulesInput_(e: CustomEvent<{value: string}>) {
++    this.rules_ = e.detail.value;
++  }
++
++  protected rulesUnchanged_(): boolean {
++    return !this.state_ || this.rules_ === this.state_.customRules;
++  }
++
++  protected onSaveRulesClick_() {
++    this.browserProxy_.setCustomRules(this.rules_);
++  }
++
++  protected onRemoveExceptionClick_(pattern: string) {
++    this.browserProxy_.removeException(pattern);
++  }
++
++  // SettingsPlugin implementation
++  async searchContents(query: string) {
++    const searchRequest = await getSearchManager().search(query, this);
++    return searchRequest.getSearchResult();
++  }
++}
++
++declare global {
++  interface HTMLElementTagNameMap {
++    'settings-haze-shields-page': SettingsHazeShieldsPageElement;
++  }
++}
++
++customElements.define(
++    SettingsHazeShieldsPageElement.is, SettingsHazeShieldsPageElement);
+diff --git a/chrome/browser/resources/settings/lazy_load.ts b/chrome/browser/resources/settings/lazy_load.ts
+index a73530d..033ec74 100644
+--- a/chrome/browser/resources/settings/lazy_load.ts
++++ b/chrome/browser/resources/settings/lazy_load.ts
+@@ -106,6 +106,7 @@ import './people_page/sync_page.js';
+ // Sections
+ import './a11y_page/a11y_page_index.js';
+ import './downloads_page/downloads_page.js';
++import './haze_shields_page/shields_page.js';
+ // <if expr="is_chromeos">
+ import './languages_page/languages_page_index_cros.js';
+ // </if>
+diff --git a/chrome/browser/resources/settings/route.ts b/chrome/browser/resources/settings/route.ts
+index 257eee5..ea45be3 100644
+--- a/chrome/browser/resources/settings/route.ts
++++ b/chrome/browser/resources/settings/route.ts
+@@ -245,6 +245,9 @@ function createRoutes(): SettingsRoutes {
+     addPrivacyChildRoutes(r);
+   }
+ 
++  r.HAZE_SHIELDS = r.BASIC.createSection(
++      '/shields', 'hazeShields', loadTimeData.getString('hazeShieldsPageTitle'));
++
+   // <if expr="not is_chromeos">
+   if (visibility.defaultBrowser !== false) {
+     r.DEFAULT_BROWSER = r.BASIC.createSection(
+diff --git a/chrome/browser/resources/settings/router.ts b/chrome/browser/resources/settings/router.ts
+index 47b4a04..0fc01ed 100644
+--- a/chrome/browser/resources/settings/router.ts
++++ b/chrome/browser/resources/settings/router.ts
+@@ -38,6 +38,7 @@ export interface SettingsRoutes {
+   GEMINI_LOGIN: Route;
+   GEMINI_ENTERPRISE: Route;
+   GLIC_SECTION: Route;
++  HAZE_SHIELDS: Route;
+   HISTORY_SEARCH: Route;
+   IDENTITY_DOCS: Route;
+   INLINE_CUE_MENU: Route;
+diff --git a/chrome/browser/resources/settings/settings_main/settings_main.html b/chrome/browser/resources/settings/settings_main/settings_main.html
+index a7e073c..13994ca 100644
+--- a/chrome/browser/resources/settings/settings_main/settings_main.html
++++ b/chrome/browser/resources/settings/settings_main/settings_main.html
+@@ -30,6 +30,12 @@ ${this.showResetProfileBanner_ ? html`
+     </div>
+   ` : ''}
+ 
++  <div slot="view" id="hazeShields">
++    ${this.renderPlugin_(this.routes_.HAZE_SHIELDS) ? html`
++      <settings-haze-shields-page></settings-haze-shields-page>
++    ` : ''}
++  </div>
++
+   ${this.showPage_(this.pageVisibility_?.yourSavedInfo) ? html`
+     <div slot="view" id="yourSavedInfo">
+       ${this.renderPlugin_(this.routes_.AUTOFILL) ? html`
+diff --git a/chrome/browser/resources/settings/settings_menu/settings_menu.html b/chrome/browser/resources/settings/settings_menu/settings_menu.html
+index c35c985..4982410 100644
+--- a/chrome/browser/resources/settings/settings_menu/settings_menu.html
++++ b/chrome/browser/resources/settings/settings_menu/settings_menu.html
+@@ -30,6 +30,12 @@
+           <span class="menu-label">$i18n{privacyPageTitle}</span>
+           <cr-ripple></cr-ripple>
+         </a>
++        <a role="menuitem" id="hazeShields" href="/shields"
++            class="cr-nav-menu-item">
++          <cr-icon icon="cr:security"></cr-icon>
++          <span class="menu-label">$i18n{hazeShieldsPageTitle}</span>
++          <cr-ripple></cr-ripple>
++        </a>
+         <a role="menuitem" id="performance" href="/performance"
+             class="cr-nav-menu-item"
+             ?hidden="${this.shouldHideMenuItem_(this.pageVisibility_?.performance)}">
+diff --git a/chrome/browser/ui/webui/settings/BUILD.gn b/chrome/browser/ui/webui/settings/BUILD.gn
+index 6a5664b..360a144 100644
+--- a/chrome/browser/ui/webui/settings/BUILD.gn
++++ b/chrome/browser/ui/webui/settings/BUILD.gn
+@@ -350,6 +350,7 @@ source_set("impl") {
+     "//components/webapps/isolated_web_apps:scheme",
+     "//components/webauthn/core/browser:passkey_model",
+     "//extensions/browser",
++    "//haze/browser/ui/webui/settings",
+     "//services/device/public/cpp:device_features",
+     "//ui/base",
+     "//ui/webui/tracked_element",
+diff --git a/chrome/browser/ui/webui/settings/DEPS b/chrome/browser/ui/webui/settings/DEPS
+index eff7c13..d4aa758 100644
+--- a/chrome/browser/ui/webui/settings/DEPS
++++ b/chrome/browser/ui/webui/settings/DEPS
+@@ -1,6 +1,7 @@
+ include_rules = [
+   "+components/device_reauth",
+   "+components/live_caption",
++  "+haze/browser/ui/webui/settings/shields_handler.h",
+ ]
+ 
+ specific_include_rules = {
+diff --git a/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc b/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
+index 0de516c..038ddc2 100644
+--- a/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
++++ b/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
+@@ -124,6 +124,7 @@
+ #include "content/public/common/content_features.h"
+ #include "content/public/common/content_switches.h"
+ #include "crypto/crypto_buildflags.h"
++#include "haze/browser/ui/webui/settings/shields_handler.h"
+ #include "media/base/media_switches.h"
+ #include "net/base/url_util.h"
+ #include "net/net_buildflags.h"
+@@ -4578,6 +4579,7 @@ void AddLocalizedStrings(content::WebUIDataSource* html_source,
+ 
+   policy_indicator::AddLocalizedStrings(html_source);
+   AddSecurityKeysStrings(html_source);
++  haze::ShieldsHandler::AddStrings(html_source);
+ 
+   html_source->UseStringsJs();
+ }
+diff --git a/chrome/browser/ui/webui/settings/settings_ui.cc b/chrome/browser/ui/webui/settings/settings_ui.cc
+index b7fdb7d..da1a75d 100644
+--- a/chrome/browser/ui/webui/settings/settings_ui.cc
++++ b/chrome/browser/ui/webui/settings/settings_ui.cc
+@@ -156,6 +156,7 @@
+ #include "content/public/common/content_features.h"
+ #include "crypto/crypto_buildflags.h"
+ #include "device/vr/buildflags/buildflags.h"
++#include "haze/browser/ui/webui/settings/shields_handler.h"
+ #include "printing/buildflags/buildflags.h"
+ #include "services/device/public/cpp/device_features.h"
+ #include "services/network/public/cpp/features.h"
+@@ -288,6 +289,7 @@ SettingsUI::SettingsUI(content::WebUI* web_ui)
+   }
+   AddSettingsPageUIHandler(std::make_unique<DictationHandler>());
+   AddSettingsPageUIHandler(std::make_unique<DownloadsHandler>(profile));
++  AddSettingsPageUIHandler(std::make_unique<haze::ShieldsHandler>(profile));
+   AddSettingsPageUIHandler(std::make_unique<ExtensionControlHandler>());
+   AddSettingsPageUIHandler(std::make_unique<FontHandler>(profile));
+   AddSettingsPageUIHandler(std::make_unique<ImportDataHandler>());

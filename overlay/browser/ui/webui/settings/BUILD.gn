@@ -12,7 +12,9 @@ source_set("settings") {
   ]
   public_deps = [
     "//base",
-    "//chrome/browser/ui/webui/settings:settings_page_ui_handler",
+    # The header-only target. :impl owns the .cc and depends on this target,
+    # so depending on :impl here would cycle.
+    "//chrome/browser/ui/webui/settings:settings",
     "//components/content_settings/core/browser",
     "//components/prefs",
   ]
