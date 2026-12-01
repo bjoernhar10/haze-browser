@@ -181,6 +181,8 @@ Chromium's on purpose: a Haze value would be a fingerprinting signal.
 | 23 | `core/pack-hazes-bundled-filter-lists-into-resources-pak.patch` | core | Pack Haze's bundled filter lists into resources.pak | no |
 | 24 | `privacy/add-a-content-setting-for-per-site-content-blocker-exception.patch` | privacy | Add a content setting for per-site content blocker exceptions | no |
 | 25 | `privacy/hook-hazes-content-blocker-into-url-loader-factories-and-web.patch` | privacy | Hook Haze's content blocker into URL loader factories and WebSockets | yes |
+| 26 | `privacy/register-hazes-local-state-prefs-after-chromium-registers-it.patch` | privacy | Register Haze's local state prefs after Chromium registers its own | no |
+| 27 | `ui/add-a-page-action-for-hazes-shields-button.patch` | ui | Add a page action for Haze's Shields button | no |
 
 One dep line in `chrome/browser/BUILD.gn` adds `//haze` to the browser's
 `deps`, which puts `overlay/BUILD.gn`'s `group("haze")` in the build graph.

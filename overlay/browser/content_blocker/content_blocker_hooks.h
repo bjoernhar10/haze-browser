@@ -39,6 +39,7 @@ class SharedEngine;
 // factory, for every type that loads on behalf of a page or worker.
 void MaybeProxyURLLoaderFactory(
     content::BrowserContext* browser_context,
+    content::RenderFrameHost* frame,
     content::ContentBrowserClient::URLLoaderFactoryType type,
     const url::Origin& request_initiator,
     const net::IsolationInfo& isolation_info,

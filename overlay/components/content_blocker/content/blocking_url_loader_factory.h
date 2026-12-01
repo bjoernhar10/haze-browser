@@ -61,6 +61,9 @@ class BlockingURLLoaderFactory : public network::mojom::URLLoaderFactory {
     url::Origin initiator;
     // The top-level page, when the factory is for one page.
     std::optional<url::Origin> top_frame_origin;
+    // Runs on the UI thread for each request it blocks, for the count the
+    // Shields button shows. May be null.
+    base::RepeatingClosure on_blocked;
   };
 
   // Adds the factory to `factory_builder`. `engine` must outlive it.

@@ -1,0 +1,29 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Haze <patches@haze.invalid>
+Date: Tue, 1 Dec 2026 10:35:33 +0100
+Subject: [PATCH] Register Haze's local state prefs after Chromium registers
+ its own
+
+Why: Some Haze settings are shared by every profile, like the content
+blocker's filter lists, which feed one engine for the whole browser. They are
+registered through one call into //haze/components/prefs at the end of
+RegisterLocalState, next to the profile prefs hook.
+Security-relevant: no
+Area: privacy
+---
+ chrome/browser/prefs/browser_prefs.cc | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/chrome/browser/prefs/browser_prefs.cc b/chrome/browser/prefs/browser_prefs.cc
+index aa62c10..b7cb352 100644
+--- a/chrome/browser/prefs/browser_prefs.cc
++++ b/chrome/browser/prefs/browser_prefs.cc
+@@ -2036,6 +2036,8 @@ void RegisterLocalState(PrefRegistrySimple* registry) {
+       policy::policy_prefs::kLocalNetworkAccessPermissionsPolicyDefaultEnabled,
+       false);
+ 
++  haze::RegisterLocalStatePrefs(registry);
++
+   // This is intentionally last.
+   RegisterLocalStatePrefsForMigration(registry);
+ }

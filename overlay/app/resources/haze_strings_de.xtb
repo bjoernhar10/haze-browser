@@ -1,5 +1,12 @@
 <?xml version="1.0" ?>
 <!DOCTYPE translationbundle>
 <translationbundle lang="de">
+<translation id="1003499384289892435">Werbung und Tracker auf dieser Website blockieren</translation>
+<translation id="167047019709813264">{COUNT, plural,
+          =0 {Auf dieser Seite nichts blockiert}
+          =1 {1 Anfrage auf dieser Seite blockiert}
+          other {# Anfragen auf dieser Seite blockiert}}</translation>
+<translation id="3195845168740336657">Shields-Einstellungen</translation>
+<translation id="6303294677342628402">Shields</translation>
 <translation id="7630214457764713113">Bereinigten Link kopieren</translation>
 </translationbundle>

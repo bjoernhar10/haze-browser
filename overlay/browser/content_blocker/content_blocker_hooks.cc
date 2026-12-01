@@ -4,14 +4,12 @@
 
 #include "haze/browser/content_blocker/content_blocker_hooks.h"
 
-#include <memory>
 #include <utility>
 #include <vector>
 
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/memory/scoped_refptr.h"
-#include "base/no_destructor.h"
 #include "chrome/browser/content_settings/host_content_settings_map_factory.h"
 #include "chrome/browser/profiles/profile.h"
 #include "components/content_settings/core/browser/host_content_settings_map.h"
@@ -19,14 +17,15 @@
 #include "components/content_settings/core/common/content_settings_types.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/web_contents.h"
+#include "haze/browser/content_blocker/content_blocker_service.h"
+#include "haze/browser/content_blocker/shields_tab_helper.h"
 #include "haze/common/haze_features.h"
 #include "haze/components/content_blocker/content/blocking_url_loader_factory.h"
 #include "haze/components/content_blocker/shared_engine.h"
-#include "haze/third_party/filter_lists/grit/haze_filter_lists.h"
 #include "net/base/isolation_info.h"
 #include "net/http/http_request_headers.h"
 #include "services/network/public/mojom/http_header.mojom.h"
-#include "ui/base/resource/resource_bundle.h"
 #include "url/gurl.h"
 #include "url/origin.h"
 
@@ -36,35 +35,6 @@ namespace {
 
 using URLLoaderFactoryType =
     content::ContentBrowserClient::URLLoaderFactoryType;
-
-// The lists in docs/SPEC.md, packed by //haze/third_party/filter_lists.
-constexpr int kBundledLists[] = {
-    IDR_HAZE_FILTER_LIST_EASYLIST,        IDR_HAZE_FILTER_LIST_EASYPRIVACY,
-    IDR_HAZE_FILTER_LIST_UBLOCK_FILTERS,  IDR_HAZE_FILTER_LIST_UBLOCK_PRIVACY,
-    IDR_HAZE_FILTER_LIST_UBLOCK_UNBREAK, IDR_HAZE_FILTER_LIST_PETER_LOWE,
-};
-
-// Runs on the engine's sequence; ResourceBundle may be read from any thread.
-std::vector<std::string> LoadBundledLists() {
-  ui::ResourceBundle& bundle = ui::ResourceBundle::GetSharedInstance();
-  std::vector<std::string> lists;
-  for (int id : kBundledLists) {
-    lists.push_back(bundle.LoadDataResourceString(id));
-  }
-  return lists;
-}
-
-// Built on first use, so a browser that never loads a page never parses the
-// lists. Update() is queued before any match can be, so no request is checked
-// against an empty engine.
-SharedEngine& MutableSharedEngine() {
-  static base::NoDestructor<std::unique_ptr<SharedEngine>> engine([] {
-    auto shared = std::make_unique<SharedEngine>();
-    shared->Update(base::BindOnce(&LoadBundledLists));
-    return shared;
-  }());
-  return **engine;
-}
 
 // The content setting is an exception list: ALLOW means the user lets the
 // site load what the lists block.
@@ -98,7 +68,8 @@ bool ProxiesType(URLLoaderFactoryType type) {
   }
 }
 
-void ConnectIfAllowed(content::ContentBrowserClient::WebSocketFactory factory,
+void ConnectIfAllowed(content::GlobalRenderFrameHostId frame,
+                      content::ContentBrowserClient::WebSocketFactory factory,
                       const GURL& url,
                       std::vector<network::mojom::HttpHeaderPtr> headers,
                       mojo::PendingRemote<network::mojom::WebSocketHandshakeClient>
@@ -112,6 +83,7 @@ void ConnectIfAllowed(content::ContentBrowserClient::WebSocketFactory factory,
   // Dropping the handshake client fails the connection in the page, as a
   // network error would.
   if (result.decision != MatchResult::Decision::kAllow) {
+    ShieldsTabHelper::OnRequestBlocked(frame);
     return;
   }
   std::move(factory).Run(url, std::move(headers), std::move(handshake_client),
@@ -121,16 +93,16 @@ void ConnectIfAllowed(content::ContentBrowserClient::WebSocketFactory factory,
 }  // namespace
 
 const SharedEngine& GetSharedEngine() {
-  return MutableSharedEngine();
+  return ContentBlockerService::Get().engine();
 }
 
 void SetListsForTesting(std::vector<std::string> lists) {
-  MutableSharedEngine().Update(base::BindOnce(
-      [](std::vector<std::string> lists) { return lists; }, std::move(lists)));
+  ContentBlockerService::Get().SetListsForTesting(std::move(lists));
 }
 
 void MaybeProxyURLLoaderFactory(
     content::BrowserContext* browser_context,
+    content::RenderFrameHost* frame,
     URLLoaderFactoryType type,
     const url::Origin& request_initiator,
     const net::IsolationInfo& isolation_info,
@@ -142,6 +114,14 @@ void MaybeProxyURLLoaderFactory(
   BlockingURLLoaderFactory::Context context;
   context.initiator = request_initiator;
   context.top_frame_origin = isolation_info.top_frame_origin();
+  // Requests of a frame count towards its tab's Shields button. The helper
+  // must exist before the page commits, to show the button on it.
+  if (frame) {
+    ShieldsTabHelper::CreateForWebContents(
+        content::WebContents::FromRenderFrameHost(frame));
+    context.on_blocked = base::BindRepeating(
+        &ShieldsTabHelper::OnRequestBlocked, frame->GetGlobalId());
+  }
   BlockingURLLoaderFactory::Install(
       GetSharedEngine(),
       base::BindRepeating(&IsBlockingOn,
@@ -168,7 +148,7 @@ content::ContentBrowserClient::WebSocketFactory WrapWebSocketFactory(
   }
   GURL source_url = frame->GetLastCommittedOrigin().GetURL();
   return base::BindOnce(
-      [](GURL source_url,
+      [](content::GlobalRenderFrameHostId frame_id, GURL source_url,
          content::ContentBrowserClient::WebSocketFactory factory,
          const GURL& url, std::vector<network::mojom::HttpHeaderPtr> headers,
          mojo::PendingRemote<network::mojom::WebSocketHandshakeClient>
@@ -179,11 +159,11 @@ content::ContentBrowserClient::WebSocketFactory WrapWebSocketFactory(
              header_client) {
         GetSharedEngine().Match(
             url, source_url, ResourceType::kWebSocket,
-            base::BindOnce(&ConnectIfAllowed, std::move(factory), url,
+            base::BindOnce(&ConnectIfAllowed, frame_id, std::move(factory), url,
                            std::move(headers), std::move(handshake_client),
                            std::move(auth_handler), std::move(header_client)));
       },
-      std::move(source_url), std::move(factory));
+      frame->GetGlobalId(), std::move(source_url), std::move(factory));
 }
 
 void ConnectWebSocket(

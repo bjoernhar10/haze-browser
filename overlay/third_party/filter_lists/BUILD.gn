@@ -16,3 +16,26 @@ grit("filter_lists") {
   output_dir = "$root_gen_dir/haze/third_party/filter_lists"
   use_brotli = true
 }
+
+action("catalog_header") {
+  script = "gen_filter_lists.py"
+  inputs = [
+    "filter_lists.grd",
+    "lists.json",
+  ]
+  outputs = [ "$target_gen_dir/catalog.h" ]
+  args = [
+    rebase_path("lists.json", root_build_dir),
+    rebase_path("filter_lists.grd", root_build_dir),
+    rebase_path(outputs[0], root_build_dir),
+  ]
+}
+
+# The default lists: names, URLs and the resource of each bundled snapshot.
+source_set("catalog") {
+  sources = get_target_outputs(":catalog_header")
+  public_deps = [
+    ":catalog_header",
+    ":filter_lists",
+  ]
+}

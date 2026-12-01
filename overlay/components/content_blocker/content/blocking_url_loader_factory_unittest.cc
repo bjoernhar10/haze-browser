@@ -42,6 +42,8 @@ class HazeBlockingURLLoaderFactoryTest : public testing::Test {
     BlockingURLLoaderFactory::Context context;
     context.initiator = url::Origin::Create(GURL(kPage));
     context.top_frame_origin = context.initiator;
+    context.on_blocked =
+        base::BindRepeating([](int* blocked) { ++*blocked; }, &blocked_);
     network::URLLoaderFactoryBuilder builder;
     BlockingURLLoaderFactory::Install(
         engine_,
@@ -81,6 +83,7 @@ class HazeBlockingURLLoaderFactoryTest : public testing::Test {
   network::TestURLLoaderFactory network_;
   mojo::Remote<network::mojom::URLLoaderFactory> factory_;
   bool blocking_on_ = true;
+  int blocked_ = 0;
   std::vector<std::unique_ptr<network::TestURLLoaderClient>> clients_;
   std::vector<mojo::Remote<network::mojom::URLLoader>> loaders_;
 };
@@ -91,13 +94,15 @@ TEST_F(HazeBlockingURLLoaderFactoryTest, BlocksListedRequests) {
             net::ERR_BLOCKED_BY_CLIENT);
   EXPECT_EQ(Load("https://ads.example/w.js", RequestDestination::kWorker),
             net::ERR_BLOCKED_BY_CLIENT);
-  // Blocked requests never reach the network.
+  // Blocked requests never reach the network, and each is counted once.
   EXPECT_EQ(network_.total_requests(), 0u);
+  EXPECT_EQ(blocked_, 3);
 }
 
 TEST_F(HazeBlockingURLLoaderFactoryTest, PassesOtherRequestsOn) {
   network_.AddResponse("https://cdn.example/a.js", "ok");
   EXPECT_EQ(Load("https://cdn.example/a.js"), net::OK);
+  EXPECT_EQ(blocked_, 0);
 }
 
 TEST_F(HazeBlockingURLLoaderFactoryTest, BlocksARedirectIntoTheList) {
@@ -118,6 +123,7 @@ TEST_F(HazeBlockingURLLoaderFactoryTest, BlocksARedirectIntoTheList) {
   client.RunUntilComplete();
   EXPECT_FALSE(client.has_received_redirect());
   EXPECT_EQ(client.completion_status().error_code, net::ERR_BLOCKED_BY_CLIENT);
+  EXPECT_EQ(blocked_, 1);
 }
 
 TEST_F(HazeBlockingURLLoaderFactoryTest, LetsAnAllowedRedirectThrough) {

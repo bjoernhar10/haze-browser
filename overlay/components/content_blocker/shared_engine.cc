@@ -35,10 +35,11 @@ class SharedEngine::Holder {
   std::unique_ptr<Engine> engine_;
 };
 
-// USER_BLOCKING: page loads wait for the answers.
+// USER_BLOCKING: page loads wait for the answers. MayBlock: building reads the
+// lists from disk.
 SharedEngine::SharedEngine()
     : holder_(base::ThreadPool::CreateSequencedTaskRunner(
-          {base::TaskPriority::USER_BLOCKING,
+          {base::MayBlock(), base::TaskPriority::USER_BLOCKING,
            base::TaskShutdownBehavior::SKIP_ON_SHUTDOWN})) {}
 
 SharedEngine::~SharedEngine() = default;

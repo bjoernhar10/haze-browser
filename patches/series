@@ -23,3 +23,5 @@ mac/skip-the-screen-ai-sandbox-setup-when-screen-ai-is-not-built.patch
 core/pack-hazes-bundled-filter-lists-into-resources-pak.patch
 privacy/add-a-content-setting-for-per-site-content-blocker-exception.patch
 privacy/hook-hazes-content-blocker-into-url-loader-factories-and-web.patch
+privacy/register-hazes-local-state-prefs-after-chromium-registers-it.patch
+ui/add-a-page-action-for-hazes-shields-button.patch

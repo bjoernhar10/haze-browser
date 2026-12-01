@@ -1,0 +1,161 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Haze <patches@haze.invalid>
+Date: Tue, 1 Dec 2026 10:39:04 +0100
+Subject: [PATCH] Add a page action for Haze's Shields button
+
+Why: The Shields button in the URL field shows how many requests the content
+blocker stopped on the page and opens the per-site controls. A page action
+needs an action ID, a place in the page action order, an icon type, its
+properties, its WebUI toolbar mapping and its ActionItem; the ActionItem, the
+bubble and the counting live in //haze.
+Security-relevant: no
+Area: ui
+---
+ chrome/browser/ui/BUILD.gn                               | 1 +
+ chrome/browser/ui/DEPS                                   | 1 +
+ chrome/browser/ui/actions/chrome_action_id.h             | 1 +
+ chrome/browser/ui/browser_actions.cc                     | 4 ++++
+ chrome/browser/ui/page_action/action_ids.h               | 1 +
+ chrome/browser/ui/page_action/page_action_icon_type.h    | 3 ++-
+ .../ui/page_action/page_action_properties_provider.cc    | 9 +++++++++
+ .../ui/webui/webui_toolbar/utils/toolbar_button_utils.cc | 4 ++++
+ .../toolbar/toolbar_ui_api_data_model.mojom              | 1 +
+ 9 files changed, 24 insertions(+), 1 deletion(-)
+
+diff --git a/chrome/browser/ui/BUILD.gn b/chrome/browser/ui/BUILD.gn
+index 88668a0..0eb3e87 100644
+--- a/chrome/browser/ui/BUILD.gn
++++ b/chrome/browser/ui/BUILD.gn
+@@ -297,6 +297,7 @@ if (!is_android) {
+     public_deps = [ "//base" ]
+     deps = [
+       ":browser_actions",
++      "//haze/browser/content_blocker:shields_action",
+       ":browser_command_controller",
+       ":browser_commands",
+       ":browser_select_file_dialog_controller",
+diff --git a/chrome/browser/ui/DEPS b/chrome/browser/ui/DEPS
+index ebe2c9e..cdcde8d 100644
+--- a/chrome/browser/ui/DEPS
++++ b/chrome/browser/ui/DEPS
+@@ -1,5 +1,6 @@
+ include_rules = [
+   "+chrome/browser/share",
++  "+haze/browser/content_blocker/shields_action.h",
+   "+components/browser_ui/client_certificate",
+   "+components/browser_ui/device_lock/android",
+   "+components/webui/chrome_urls",
+diff --git a/chrome/browser/ui/actions/chrome_action_id.h b/chrome/browser/ui/actions/chrome_action_id.h
+index 4bcf8e9..3d6a88c 100644
+--- a/chrome/browser/ui/actions/chrome_action_id.h
++++ b/chrome/browser/ui/actions/chrome_action_id.h
+@@ -395,6 +395,7 @@
+   E(kActionAutofillPayment) \
+   E(kActionWalletReminderNotice) \
+   E(kActionGmailOtpOptIn) \
++  E(kActionHazeShields) \
+   E(kActionTtcToolbar) \
+ 
+ #define SUBMENU_ACTION_IDS                                                     \
+diff --git a/chrome/browser/ui/browser_actions.cc b/chrome/browser/ui/browser_actions.cc
+index d716fe0..334af48 100644
+--- a/chrome/browser/ui/browser_actions.cc
++++ b/chrome/browser/ui/browser_actions.cc
+@@ -66,6 +66,7 @@
+ #include "components/tab_groups/tab_group_id.h"
+ #include "content/public/browser/web_contents.h"
+ #include "content/public/common/page_zoom.h"
++#include "haze/browser/content_blocker/shields_action.h"
+ #include "ui/base/interaction/element_identifier.h"
+ #include "ui/base/interaction/element_tracker.h"
+ #include "ui/base/window_open_disposition.h"
+@@ -886,6 +887,9 @@ void BrowserActions::InitializePageActionIconActions() {
+           .SetEnabled(true)
+           .Build());
+ 
++  root_action_item_->AddChild(
++      haze::content_blocker::CreateShieldsAction(bwi));
++
+   root_action_item_->AddChild(
+       actions::ActionItem::Builder(
+           base::BindRepeating(
+diff --git a/chrome/browser/ui/page_action/action_ids.h b/chrome/browser/ui/page_action/action_ids.h
+index 31b7634..e14c7de 100644
+--- a/chrome/browser/ui/page_action/action_ids.h
++++ b/chrome/browser/ui/page_action/action_ids.h
+@@ -56,6 +56,7 @@ inline constexpr auto kActionIds = std::to_array<actions::ActionId>({
+     kActionFakePageActionForDebug,
+     kActionWalletReminderNotice,
+     kActionGmailOtpOptIn,
++    kActionHazeShields,
+ 
+     // Add any new page actions before this line to ensure that the bookmark
+     // star is always the right-most page action.
+diff --git a/chrome/browser/ui/page_action/page_action_icon_type.h b/chrome/browser/ui/page_action/page_action_icon_type.h
+index 3f3af81..0ceb15a 100644
+--- a/chrome/browser/ui/page_action/page_action_icon_type.h
++++ b/chrome/browser/ui/page_action/page_action_icon_type.h
+@@ -63,7 +63,8 @@ enum class PageActionIconType {
+   kFakePageActionForDebug = 48,
+   kWalletReminderNotice = 49,
+   kGmailOtpOptIn = 50,
+-  kMaxValue = kGmailOtpOptIn,
++  kHazeShields = 51,
++  kMaxValue = kHazeShields,
+ };
+ // LINT.ThenChange(//tools/metrics/histograms/metadata/page/enums.xml:PageActionIconType)
+ 
+diff --git a/chrome/browser/ui/page_action/page_action_properties_provider.cc b/chrome/browser/ui/page_action/page_action_properties_provider.cc
+index 127fbb8..7762602 100644
+--- a/chrome/browser/ui/page_action/page_action_properties_provider.cc
++++ b/chrome/browser/ui/page_action/page_action_properties_provider.cc
+@@ -350,6 +350,15 @@ constexpr auto kPageActionProperties = base::MakeFixedFlatMap<
+             .element_identifier = kPageActionGmailOtpOptInElementId,
+         },
+     },
++    {
++        kActionHazeShields,
++        {
++            .histogram_name = "HazeShields",
++            .type = PageActionIconType::kHazeShields,
++            .priority =
++                page_actions::PageActionPriorityCategory::kPrivacySecurity,
++        },
++    },
+ });
+ // LINT.ThenChange(//components/browser_apis/ui_controllers/toolbar/toolbar_ui_api_data_model.mojom:PageActionId,//chrome/browser/ui/page_action/action_ids.h:kActionIds)
+ 
+diff --git a/chrome/browser/ui/webui/webui_toolbar/utils/toolbar_button_utils.cc b/chrome/browser/ui/webui/webui_toolbar/utils/toolbar_button_utils.cc
+index 57f46e7..ba0acad 100644
+--- a/chrome/browser/ui/webui/webui_toolbar/utils/toolbar_button_utils.cc
++++ b/chrome/browser/ui/webui/webui_toolbar/utils/toolbar_button_utils.cc
+@@ -561,6 +561,8 @@ actions::ActionId MojomPageActionIdToActionId(
+       return kActionWalletReminderNotice;
+     case MojomPageActionId::kActionGmailOtpOptIn:
+       return kActionGmailOtpOptIn;
++    case MojomPageActionId::kActionHazeShields:
++      return kActionHazeShields;
+   }
+   NOTREACHED();
+ }
+@@ -639,6 +641,8 @@ MojomPageActionId ActionIdToMojomPageActionId(actions::ActionId action_id) {
+       return MojomPageActionId::kActionWalletReminderNotice;
+     case kActionGmailOtpOptIn:
+       return MojomPageActionId::kActionGmailOtpOptIn;
++    case kActionHazeShields:
++      return MojomPageActionId::kActionHazeShields;
+   }
+   NOTREACHED();
+ }
+diff --git a/components/browser_apis/ui_controllers/toolbar/toolbar_ui_api_data_model.mojom b/components/browser_apis/ui_controllers/toolbar/toolbar_ui_api_data_model.mojom
+index e1a68cd..05a2aa3 100644
+--- a/components/browser_apis/ui_controllers/toolbar/toolbar_ui_api_data_model.mojom
++++ b/components/browser_apis/ui_controllers/toolbar/toolbar_ui_api_data_model.mojom
+@@ -527,6 +527,7 @@ enum PageActionId {
+   kActionFakePageActionForDebug,
+   kActionWalletReminderNotice,
+   kActionGmailOtpOptIn,
++  kActionHazeShields,
+ };
+ 
+ // LINT.ThenChange(//chrome/browser/ui/page_action/page_action_properties_provider.cc:kPageActionProperties,//chrome/browser/ui/page_action/action_ids.h:kActionIds)

@@ -43,7 +43,7 @@ index 6e8a516..a636d2b 100644
    "+media/media_buildflags.h",
    "+media/audio", # For media audio hang monitor.
 diff --git a/chrome/browser/chrome_content_browser_client.cc b/chrome/browser/chrome_content_browser_client.cc
-index 66b6915..7cdb430 100644
+index 66b6915..5bf0c87 100644
 --- a/chrome/browser/chrome_content_browser_client.cc
 +++ b/chrome/browser/chrome_content_browser_client.cc
 @@ -405,6 +405,7 @@
@@ -61,7 +61,7 @@ index 66b6915..7cdb430 100644
 +  // First in the chain, so what it blocks reaches neither extensions nor the
 +  // network.
 +  haze::content_blocker::MaybeProxyURLLoaderFactory(
-+      browser_context, type, request_initiator, isolation_info,
++      browser_context, frame, type, request_initiator, isolation_info,
 +      factory_builder);
 +
  #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)

@@ -9,6 +9,8 @@ source_set("prefs") {
   ]
   deps = [
     "//components/pref_registry",
+    "//components/prefs",
+    "//haze/components/content_blocker:prefs",
     "//haze/components/default_prefs",
     "//haze/components/tracking_params",
   ]

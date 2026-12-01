@@ -8,16 +8,38 @@ source_set("content_blocker") {
   sources = [
     "engine.cc",
     "engine.h",
+    "list_config.cc",
+    "list_config.h",
+    "list_updater.cc",
+    "list_updater.h",
     "shared_engine.cc",
     "shared_engine.h",
   ]
   public_deps = [
     "//base",
+    "//components/prefs",
+    "//net",
     "//third_party/rust/cxx/v1:lib",
   ]
   deps = [
     ":engine_rust",
+    ":prefs",
+    "//haze/third_party/filter_lists:catalog",
+    "//services/network/public/cpp",
+    "//services/network/public/mojom",
     "//url",
+  ]
+}
+
+# Separate, so registering prefs does not pull in the engine.
+source_set("prefs") {
+  sources = [
+    "prefs.cc",
+    "prefs.h",
+  ]
+  deps = [
+    "//base",
+    "//components/prefs",
   ]
 }
 
@@ -51,11 +73,19 @@ source_set("unit_tests") {
   testonly = true
   sources = [
     "engine_unittest.cc",
+    "list_config_unittest.cc",
+    "list_updater_unittest.cc",
     "shared_engine_unittest.cc",
   ]
   deps = [
     ":content_blocker",
+    ":prefs",
     "//base/test:test_support",
+    "//components/prefs:test_support",
+    "//haze/third_party/filter_lists:catalog",
+    "//net",
+    "//services/network:test_support",
+    "//services/network/public/cpp",
     "//testing/gtest",
     "//url",
   ]

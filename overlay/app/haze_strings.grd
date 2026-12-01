@@ -122,6 +122,21 @@ rather than to a pseudo-translation.
       <message name="IDS_HAZE_CONTENT_CONTEXT_COPY_CLEAN_LINK" desc="Item in the context menu of a link. Copies the link's address to the clipboard with its tracking parameters (such as utm_source or fbclid) removed.">
         Copy clean link
       </message>
+      <message name="IDS_HAZE_SHIELDS_NAME" desc="Name of the Shields button in the address bar, which shows what Haze's content blocker blocked on the page and lets the user turn it off for the site. Also the title of the bubble it opens.">
+        Shields
+      </message>
+      <message name="IDS_HAZE_SHIELDS_BLOCKED_COUNT" desc="Line in the Shields bubble and tooltip of the Shields button: how many network requests (ads, trackers) the content blocker stopped on the current page.">
+        {COUNT, plural,
+          =0 {Nothing blocked on this page}
+          =1 {1 request blocked on this page}
+          other {# requests blocked on this page}}
+      </message>
+      <message name="IDS_HAZE_SHIELDS_SITE_TOGGLE" desc="Checkbox in the Shields bubble. Checked: the content blocker blocks ads and trackers on the current site. Unchecked: the site is an exception and loads everything.">
+        Block ads and trackers on this site
+      </message>
+      <message name="IDS_HAZE_SHIELDS_SETTINGS_LINK" desc="Link in the Shields bubble that opens the Shields page in Settings.">
+        Shields settings
+      </message>
     </messages>
   </release>
 </grit>

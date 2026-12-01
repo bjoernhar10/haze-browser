@@ -1,11 +1,47 @@
 {
-  "comment": "The filter lists Haze bundles (docs/SPEC.md, Content blocker). scripts/fetch_filter_lists.py downloads each url to build/src/third_party/haze_filter_lists/<file>; filter_lists.grd packs those files. Keep the three in step.",
+  "comment": "The filter lists Haze bundles and updates (docs/SPEC.md, Content blocker). scripts/fetch_filter_lists.py downloads each url to build/src/third_party/haze_filter_lists/<file>, filter_lists.grd packs those files as <resource>, gen_filter_lists.py turns this into the C++ catalog the updater uses. The id is stable: prefs store it.",
   "lists": [
-    {"file": "easylist.txt", "url": "https://easylist.to/easylist/easylist.txt"},
-    {"file": "easyprivacy.txt", "url": "https://easylist.to/easylist/easyprivacy.txt"},
-    {"file": "ublock-filters.txt", "url": "https://ublockorigin.github.io/uAssets/filters/filters.txt"},
-    {"file": "ublock-privacy.txt", "url": "https://ublockorigin.github.io/uAssets/filters/privacy.txt"},
-    {"file": "ublock-unbreak.txt", "url": "https://ublockorigin.github.io/uAssets/filters/unbreak.txt"},
-    {"file": "peter-lowe.txt", "url": "https://pgl.yoyo.org/adservers/serverlist.php?hostformat=adblockplus&showintro=1&mimetype=plaintext"}
+    {
+      "id": "easylist",
+      "title": "EasyList",
+      "file": "easylist.txt",
+      "resource": "IDR_HAZE_FILTER_LIST_EASYLIST",
+      "url": "https://easylist.to/easylist/easylist.txt"
+    },
+    {
+      "id": "easyprivacy",
+      "title": "EasyPrivacy",
+      "file": "easyprivacy.txt",
+      "resource": "IDR_HAZE_FILTER_LIST_EASYPRIVACY",
+      "url": "https://easylist.to/easylist/easyprivacy.txt"
+    },
+    {
+      "id": "ublock-filters",
+      "title": "uBlock filters",
+      "file": "ublock-filters.txt",
+      "resource": "IDR_HAZE_FILTER_LIST_UBLOCK_FILTERS",
+      "url": "https://ublockorigin.github.io/uAssets/filters/filters.txt"
+    },
+    {
+      "id": "ublock-privacy",
+      "title": "uBlock filters – Privacy",
+      "file": "ublock-privacy.txt",
+      "resource": "IDR_HAZE_FILTER_LIST_UBLOCK_PRIVACY",
+      "url": "https://ublockorigin.github.io/uAssets/filters/privacy.txt"
+    },
+    {
+      "id": "ublock-unbreak",
+      "title": "uBlock filters – Unbreak",
+      "file": "ublock-unbreak.txt",
+      "resource": "IDR_HAZE_FILTER_LIST_UBLOCK_UNBREAK",
+      "url": "https://ublockorigin.github.io/uAssets/filters/unbreak.txt"
+    },
+    {
+      "id": "peter-lowe",
+      "title": "Peter Lowe's list",
+      "file": "peter-lowe.txt",
+      "resource": "IDR_HAZE_FILTER_LIST_PETER_LOWE",
+      "url": "https://pgl.yoyo.org/adservers/serverlist.php?hostformat=adblockplus&showintro=1&mimetype=plaintext"
+    }
   ]
 }

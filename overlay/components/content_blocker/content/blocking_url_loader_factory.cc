@@ -198,6 +198,9 @@ class BlockingURLLoaderFactory::InProgressRequest
   }
 
   void Block() {
+    if (factory_->context_.on_blocked) {
+      factory_->context_.on_blocked.Run();
+    }
     target_client_->OnComplete(
         network::URLLoaderCompletionStatus(net::ERR_BLOCKED_BY_CLIENT));
     Finish();

@@ -6,22 +6,63 @@ source_set("content_blocker") {
   sources = [
     "content_blocker_hooks.cc",
     "content_blocker_hooks.h",
+    "content_blocker_service.cc",
+    "content_blocker_service.h",
+    "shields_tab_helper.cc",
+    "shields_tab_helper.h",
   ]
   public_deps = [ "//content/public/browser" ]
   deps = [
     "//base",
+    "//chrome/browser:browser_process",
     "//chrome/browser/content_settings:content_settings_factory",
     "//chrome/browser/profiles:profile",
+    "//chrome/browser/ui/page_action",
+    "//chrome/browser/ui/tabs:tabs_public",
+    "//chrome/common:constants",
     "//components/content_settings/core/browser",
     "//components/content_settings/core/common",
+    "//components/prefs",
+    "//components/tabs:public",
+    "//haze/app:haze_strings",
     "//haze/common:features",
     "//haze/components/content_blocker",
+    "//haze/components/content_blocker:prefs",
     "//haze/components/content_blocker/content",
-    "//haze/third_party/filter_lists",
     "//net",
+    "//services/network/public/cpp",
     "//services/network/public/mojom",
     "//ui/base",
     "//url",
+  ]
+}
+
+# The Shields button's action and bubble, which BrowserActions adds; apart from
+# the rest so chrome/browser/ui depends on as little of Haze as it needs.
+source_set("shields_action") {
+  sources = [
+    "shields_action.cc",
+    "shields_action.h",
+    "shields_bubble.cc",
+    "shields_bubble.h",
+  ]
+  deps = [
+    ":content_blocker",
+    "//base",
+    "//chrome/browser/ui:browser_actions",
+    "//chrome/browser/ui:chrome_pages",
+    "//chrome/browser/ui/actions:actions_headers",
+    "//chrome/browser/ui/browser_window",
+    "//chrome/browser/ui/tabs:tab_strip",
+    "//chrome/browser/ui/views/frame:browser_view_header",
+    "//chrome/browser/ui/views/frame:toolbar_button_provider",
+    "//components/vector_icons",
+    "//content/public/browser",
+    "//haze/app:haze_strings",
+    "//ui/actions",
+    "//ui/base",
+    "//ui/color",
+    "//ui/views",
   ]
 }
 
