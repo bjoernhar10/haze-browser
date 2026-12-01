@@ -1,0 +1,109 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Haze <patches@haze.invalid>
+Date: Tue, 1 Dec 2026 09:40:27 +0100
+Subject: [PATCH] Hook Haze's content blocker into URL loader factories and
+ WebSockets
+
+Why: Haze blocks ads and trackers natively. Every URLLoaderFactory a frame,
+worker or service worker gets passes through Haze's blocking proxy, which
+comes first so blocked requests reach neither extensions nor the network,
+and WebSockets from frames are checked before they connect. The proxy, the
+engine and the exceptions live in //haze.
+Security-relevant: yes
+Security: The proxy only fails requests (ERR_BLOCKED_BY_CLIENT) or passes them on unchanged; it modifies no request or response, and the network service's own checks still run on the final factory. WebSockets that no extension proxies are connected with the same factory and arguments content would use, minus DevTools' extra headers.
+Area: privacy
+---
+ chrome/browser/BUILD.gn                         |  1 +
+ chrome/browser/DEPS                             |  1 +
+ chrome/browser/chrome_content_browser_client.cc | 23 ++++++++++
+ 3 files changed, 25 insertions(+)
+
+diff --git a/chrome/browser/BUILD.gn b/chrome/browser/BUILD.gn
+index 40c182b..d6db0cd 100644
+--- a/chrome/browser/BUILD.gn
++++ b/chrome/browser/BUILD.gn
+@@ -1437,6 +1437,7 @@ source_set("core") {
+     "//components/webui/chrome_urls",
+     "//device/base",
+     "//device/gamepad/public/cpp:switches",
++    "//haze/browser/content_blocker",
+     "//haze/browser/tracking_params",
+     "//media/capture:capture_switches",
+     "//media/midi",
+diff --git a/chrome/browser/DEPS b/chrome/browser/DEPS
+index 6e8a516..a636d2b 100644
+--- a/chrome/browser/DEPS
++++ b/chrome/browser/DEPS
+@@ -455,6 +455,7 @@ include_rules = [
+   "+extensions/test",
+   "+google_apis",
+   "+haze/app/grit/haze_strings.h",
++  "+haze/browser/content_blocker",
+   "+haze/browser/tracking_params",
+   "+media/media_buildflags.h",
+   "+media/audio", # For media audio hang monitor.
+diff --git a/chrome/browser/chrome_content_browser_client.cc b/chrome/browser/chrome_content_browser_client.cc
+index 66b6915..7cdb430 100644
+--- a/chrome/browser/chrome_content_browser_client.cc
++++ b/chrome/browser/chrome_content_browser_client.cc
+@@ -405,6 +405,7 @@
+ #include "device/vr/buildflags/buildflags.h"
+ #include "extensions/browser/browser_frame_context_data.h"
+ #include "extensions/buildflags/buildflags.h"
++#include "haze/browser/content_blocker/content_blocker_hooks.h"
+ #include "extensions/common/extension_features.h"
+ #include "extensions/common/switches.h"
+ #include "google_apis/gaia/gaia_urls.h"
+@@ -6934,6 +6935,12 @@ void ChromeContentBrowserClient::WillCreateURLLoaderFactory(
+     network::mojom::URLLoaderFactoryOverridePtr* factory_override,
+     scoped_refptr<base::SequencedTaskRunner> navigation_response_task_runner,
+     bool is_for_network_service) {
++  // First in the chain, so what it blocks reaches neither extensions nor the
++  // network.
++  haze::content_blocker::MaybeProxyURLLoaderFactory(
++      browser_context, type, request_initiator, isolation_info,
++      factory_builder);
++
+ #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+   auto* web_request_api =
+       extensions::BrowserContextKeyedAPIFactory<extensions::WebRequestAPI>::Get(
+@@ -7105,6 +7112,9 @@ ChromeContentBrowserClient::
+ 
+ bool ChromeContentBrowserClient::WillInterceptWebSocket(
+     content::RenderFrameHost* frame) {
++  if (haze::content_blocker::WillInterceptWebSocket(frame)) {
++    return true;
++  }
+ #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+   if (!frame) {
+     return false;
+@@ -7147,6 +7157,8 @@ void ChromeContentBrowserClient::CreateWebSocket(
+     mojo::PendingRemote<network::mojom::WebSocketHandshakeClient>
+         handshake_client,
+     content::ContentBrowserClient::WebSocketOptions options) {
++  factory = haze::content_blocker::WrapWebSocketFactory(frame, url,
++                                                        std::move(factory));
+ #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+   // TODO(crbug.com/40195467): Request w/o a frame also should be proxied.
+   if (!frame) {
+@@ -7157,9 +7169,20 @@ void ChromeContentBrowserClient::CreateWebSocket(
+           frame->GetBrowserContext());
+ 
+   DCHECK(web_request_api);
++  // Haze intercepts every socket; only those extensions want go their way.
++  if (!web_request_api->MayHaveProxiesForFrame(frame)) {
++    haze::content_blocker::ConnectWebSocket(
++        std::move(factory), url, user_agent, std::move(handshake_client),
++        std::move(options.header_client));
++    return;
++  }
+   web_request_api->ProxyWebSocket(
+       frame, std::move(factory), url, site_for_cookies, user_agent,
+       std::move(handshake_client), std::move(options.header_client));
++#else
++  haze::content_blocker::ConnectWebSocket(
++      std::move(factory), url, user_agent, std::move(handshake_client),
++      std::move(options.header_client));
+ #endif
+ }
+ 

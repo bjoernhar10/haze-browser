@@ -2,6 +2,65 @@
 
 One entry per step: what is new, and how to test it.
 
+## Step 12 — Content blocker in request handling (2026-12-01, CI pending)
+
+**What's new**
+
+- A browser-process URLLoaderFactory proxy
+  (`haze/components/content_blocker/content/blocking_url_loader_factory.*`),
+  installed first in `WillCreateURLLoaderFactory` for navigations (frames),
+  document subresources, dedicated/shared/service workers, prefetch and early
+  hints. It fails what the engine blocks with `ERR_BLOCKED_BY_CLIENT`,
+  checks every redirect too, and otherwise passes the request on unchanged.
+  WebSockets from frames are checked in `CreateWebSocket`; those no extension
+  proxies are connected directly.
+- Not blocked on purpose: top-level navigations (the page the user opens),
+  downloads and DevTools requests, non-HTTP(S)/WS URLs.
+- One `SharedEngine` for the whole browser, on its own sequence
+  (`SequenceBound`). It is built the first time a factory is proxied, from the
+  lists in resources.pak, and again on each `Update()`; matches asked for
+  after an update wait for the new engine, so nothing slips through while it
+  builds. Never one per tab or profile.
+- Bundled lists: EasyList, EasyPrivacy, uBlock filters, uBlock privacy,
+  uBlock unbreak, Peter Lowe's list (`overlay/third_party/filter_lists/`).
+  `scripts/fetch_filter_lists.py` downloads them into
+  `build/src/third_party/haze_filter_lists/` (not in git) when a tree has
+  none; `build.sh`/`build.ps1` run it. Credited in chrome://credits:
+  EasyList under CC-BY-SA-3.0, uBlock under GPL-3.0, Peter Lowe's list under
+  the McRae General Public License, which forbids uses that make anybody
+  money.
+- Per-site exceptions: content setting `HAZE_CONTENT_BLOCKER` (default
+  BLOCK, ALLOW = exception), keyed by the top-level site, inherited by
+  incognito, not synced. No UI yet (step 13).
+- Feature `kHazeContentBlocker`, on by default.
+- `haze_browser_tests`: Chromium's `browser_tests` cannot be built from the
+  lite tarball ungoogled uses, so Haze's browser tests have their own binary.
+  `scripts/fetch_testdata.py` extracts the 1,353 test data files the test
+  support code needs from `chromium-<version>-testdata.tar.xz` (sha256
+  checked). CI builds and runs it on Linux only.
+- `test/data/content_blocker/index.html`: a manual page with real ad and
+  tracker URLs (script, image, frame, fetch, keepalive, worker) and two
+  controls; each row says whether it loaded.
+
+**How to test**
+
+- `haze_unittests --gtest_filter='Haze*'`: the engine, the shared engine
+  (waits for a pending update), the proxy (blocks subresources, frames,
+  workers; blocks redirects into the list; passes allowed ones and
+  exceptions; leaves top-level navigations alone; requests outlive a dropped
+  factory pipe) and the resource type mapping.
+- `haze_browser_tests --gtest_filter='Haze*'`: a page loading an image,
+  frame, script, fetch and a worker fetch from a listed host; none reach the
+  server, with an exception for the site all do, and an exception for
+  another site changes nothing.
+- The manual page: `python3 -m http.server -d test/data/content_blocker`.
+- Memory footprint: the Linux CI stage runs
+  `haze_content_blocker_footprint` on the bundled lists (build time, heap
+  the engine keeps, time per match); the numbers go here once that run is
+  through.
+- Checked locally only with `gn check` and the scripts; everything is
+  compiled and tested by CI.
+
 ## Step 11 — Content blocker engine (2026-12-01)
 
 **What's new**

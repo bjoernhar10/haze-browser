@@ -31,7 +31,7 @@ The full spec is in `docs/SPEC.md`. Read only the sections the current step name
 - Every Haze feature sits behind a `BASE_FEATURE` in `haze/common/haze_features.h` (prefix `kHaze`). User options are prefs with the prefix `haze.`.
 - UI strings go only through GRD (`IDS_HAZE_*`), in English and German. No hardcoded strings.
 - Colors, sizes, radii and opacities only from the generated tokens. No magic numbers in views.
-- Unit tests go in the `haze_unittests` target. Browser tests go in `browser_tests` with a `Haze` prefix (`--gtest_filter=Haze*`).
+- Unit tests go in the `haze_unittests` target. Browser tests go in `haze_browser_tests` with a `Haze` prefix; Chromium's own `browser_tests` cannot be built from ungoogled's source tree. CI builds and runs them on Linux.
 
 ## Privacy & security (hard rules)
 - A fresh, idle profile makes **zero** network requests. Every request Haze makes on its own is listed in `docs/PRIVACY.md` and can be turned off. A new request without an entry there is a bug.

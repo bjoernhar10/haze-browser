@@ -1,0 +1,43 @@
+# Copyright 2026 The Haze Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+source_set("content_blocker") {
+  sources = [
+    "content_blocker_hooks.cc",
+    "content_blocker_hooks.h",
+  ]
+  public_deps = [ "//content/public/browser" ]
+  deps = [
+    "//base",
+    "//chrome/browser/content_settings:content_settings_factory",
+    "//chrome/browser/profiles:profile",
+    "//components/content_settings/core/browser",
+    "//components/content_settings/core/common",
+    "//haze/common:features",
+    "//haze/components/content_blocker",
+    "//haze/components/content_blocker/content",
+    "//haze/third_party/filter_lists",
+    "//net",
+    "//services/network/public/mojom",
+    "//ui/base",
+    "//url",
+  ]
+}
+
+source_set("browser_tests") {
+  testonly = true
+  defines = [ "HAS_OUT_OF_PROC_TEST_RUNNER" ]
+  sources = [ "content_blocker_browsertest.cc" ]
+  deps = [
+    ":content_blocker",
+    "//chrome/browser/content_settings:content_settings_factory",
+    "//chrome/browser/profiles:profile",
+    "//chrome/test:test_support",
+    "//components/content_settings/core/browser",
+    "//components/content_settings/core/common",
+    "//content/test:test_support",
+    "//net:test_support",
+    "//testing/gtest",
+  ]
+}

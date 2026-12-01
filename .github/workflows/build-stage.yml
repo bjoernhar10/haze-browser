@@ -277,7 +277,11 @@ jobs:
           if [ "${{ inputs.platform }}" = win ]; then
             pwsh -NoProfile -File scripts/build.ps1 "${HAZE_CONFIG}" chrome haze_unittests || status=$?
           else
-            scripts/build.sh "${HAZE_CONFIG}" chrome haze_unittests || status=$?
+            # Browser tests only on Linux: they need Chromium's test data
+            # tarball and a long extra build, which Linux pays least for.
+            targets="chrome haze_unittests"
+            [ "${{ inputs.platform }}" = linux ] && targets="${targets} haze_browser_tests haze_content_blocker_footprint"
+            scripts/build.sh "${HAZE_CONFIG}" ${targets} || status=$?
           fi
           case "${status}" in
             0) echo 'done=true' >> "${GITHUB_OUTPUT}" ;;
@@ -320,6 +324,21 @@ jobs:
           else
             "${out}/haze_unittests"
           fi
+
+      - name: Browser tests
+        if: steps.build.outputs.done == 'true' && inputs.platform == 'linux'
+        run: |
+          out=build/src/out/$([ "${HAZE_CONFIG}" = dev ] && echo Dev || echo Release)
+          xvfb-run -a -s '-screen 0 1440x900x24' "${out}/haze_browser_tests" --gtest_filter='Haze*'
+
+      # What the shared engine costs with the bundled lists (docs/PROGRESS.md).
+      - name: Content blocker footprint
+        if: steps.build.outputs.done == 'true' && inputs.platform == 'linux'
+        run: |
+          out=build/src/out/$([ "${HAZE_CONFIG}" = dev ] && echo Dev || echo Release)
+          mkdir -p "${RUNNER_TEMP}/checks"
+          "${out}/haze_content_blocker_footprint" build/src/third_party/haze_filter_lists/*.txt \
+            | tee "${RUNNER_TEMP}/checks/content_blocker_footprint.txt"
 
       - name: Start Haze
         if: steps.build.outputs.done == 'true'

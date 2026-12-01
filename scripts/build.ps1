@@ -424,6 +424,9 @@ function Main {
   Initialize-VisualStudio
   Initialize-SrcGit
   Sync-Overlay
+  # Same as fetch_filter_lists in build.sh.
+  Write-Step 'filter lists'
+  Invoke-Native $Python @('-I', (Join-Path $ScriptsDir 'fetch_filter_lists.py'))
   Install-Toolchain
   Write-Args
   Invoke-GnGen

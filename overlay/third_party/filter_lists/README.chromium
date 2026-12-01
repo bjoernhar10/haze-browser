@@ -1,0 +1,43 @@
+Name: EasyList and EasyPrivacy
+URL: https://easylist.to/
+Version: snapshot taken at build time
+Update Mechanism: Manual (scripts/fetch_filter_lists.py)
+License: CC-BY-SA-3.0
+License File: //third_party/subresource-filter-ruleset/LICENSE
+Shipped: yes
+Security Critical: no
+
+Description: Filter lists for ads (EasyList) and tracking (EasyPrivacy) by the
+EasyList authors (https://easylist.to/), dual licensed GPL-3.0-or-later and
+CC-BY-SA-3.0-or-later. Haze takes them under CC-BY-SA-3.0, the license of
+Chromium's own EasyList-derived ruleset, whose text it credits.
+
+-------------------- DEPENDENCY DIVIDER --------------------
+
+Name: uBlock filters (filters, privacy, unbreak)
+URL: https://github.com/uBlockOrigin/uAssets
+Version: snapshot taken at build time
+Update Mechanism: Manual (scripts/fetch_filter_lists.py)
+License: GPL-3.0
+License File: //haze/third_party/filter_lists/licenses/uAssets-LICENSE
+Shipped: yes
+Security Critical: no
+
+Description: uBlock Origin's own filter lists. licenses/uAssets-LICENSE is
+LICENSE from the uAssets repository, unchanged.
+
+-------------------- DEPENDENCY DIVIDER --------------------
+
+Name: Peter Lowe's Ad and tracking server list
+URL: https://pgl.yoyo.org/adservers/
+Version: snapshot taken at build time
+Update Mechanism: Manual (scripts/fetch_filter_lists.py)
+License: LicenseRef-McRae-GPL-4.r53
+License File: //haze/third_party/filter_lists/licenses/peter-lowe-LICENSE
+Shipped: yes
+Security Critical: no
+
+Description: Ad and tracking server hostnames by Peter Lowe. The list is under
+the McRae General Public License (version 4.r53), which forbids any use that
+makes anybody money; licenses/peter-lowe-LICENSE is the text from
+https://pgl.yoyo.org/license/, unchanged.

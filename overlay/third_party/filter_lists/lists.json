@@ -1,0 +1,11 @@
+{
+  "comment": "The filter lists Haze bundles (docs/SPEC.md, Content blocker). scripts/fetch_filter_lists.py downloads each url to build/src/third_party/haze_filter_lists/<file>; filter_lists.grd packs those files. Keep the three in step.",
+  "lists": [
+    {"file": "easylist.txt", "url": "https://easylist.to/easylist/easylist.txt"},
+    {"file": "easyprivacy.txt", "url": "https://easylist.to/easylist/easyprivacy.txt"},
+    {"file": "ublock-filters.txt", "url": "https://ublockorigin.github.io/uAssets/filters/filters.txt"},
+    {"file": "ublock-privacy.txt", "url": "https://ublockorigin.github.io/uAssets/filters/privacy.txt"},
+    {"file": "ublock-unbreak.txt", "url": "https://ublockorigin.github.io/uAssets/filters/unbreak.txt"},
+    {"file": "peter-lowe.txt", "url": "https://pgl.yoyo.org/adservers/serverlist.php?hostformat=adblockplus&showintro=1&mimetype=plaintext"}
+  ]
+}

@@ -7,5 +7,6 @@
 namespace haze::features {
 
 BASE_FEATURE(kHazeStripTrackingParameters, base::FEATURE_ENABLED_BY_DEFAULT);
+BASE_FEATURE(kHazeContentBlocker, base::FEATURE_ENABLED_BY_DEFAULT);
 
 }  // namespace haze::features

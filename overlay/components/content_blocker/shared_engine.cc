@@ -1,0 +1,59 @@
+// Copyright 2026 The Haze Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+#include "haze/components/content_blocker/shared_engine.h"
+
+#include <string_view>
+#include <utility>
+
+#include "base/task/thread_pool.h"
+#include "url/gurl.h"
+
+namespace haze::content_blocker {
+
+class SharedEngine::Holder {
+ public:
+  Holder() = default;
+  Holder(const Holder&) = delete;
+  Holder& operator=(const Holder&) = delete;
+  ~Holder() = default;
+
+  void Update(ListsLoader loader) {
+    std::vector<std::string> lists = std::move(loader).Run();
+    std::vector<std::string_view> views(lists.begin(), lists.end());
+    engine_ = Engine::Create(views);
+  }
+
+  MatchResult Match(const GURL& url,
+                    const GURL& source_url,
+                    ResourceType type) const {
+    return engine_ ? engine_->Match(url, source_url, type) : MatchResult();
+  }
+
+ private:
+  std::unique_ptr<Engine> engine_;
+};
+
+// USER_BLOCKING: page loads wait for the answers.
+SharedEngine::SharedEngine()
+    : holder_(base::ThreadPool::CreateSequencedTaskRunner(
+          {base::TaskPriority::USER_BLOCKING,
+           base::TaskShutdownBehavior::SKIP_ON_SHUTDOWN})) {}
+
+SharedEngine::~SharedEngine() = default;
+
+void SharedEngine::Update(ListsLoader loader) {
+  holder_.AsyncCall(&Holder::Update).WithArgs(std::move(loader));
+}
+
+void SharedEngine::Match(const GURL& url,
+                         const GURL& source_url,
+                         ResourceType type,
+                         MatchCallback callback) const {
+  holder_.AsyncCall(&Holder::Match)
+      .WithArgs(url, source_url, type)
+      .Then(std::move(callback));
+}
+
+}  // namespace haze::content_blocker

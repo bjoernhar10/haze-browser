@@ -2,6 +2,7 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
+import("//build/config/ui.gni")
 import("//testing/test.gni")
 
 # Everything Haze adds to Chromium hangs off this group, which //chrome/browser
@@ -11,11 +12,8 @@ import("//testing/test.gni")
 group("haze") {
   deps = [
     "//haze/app:haze_strings",
+    "//haze/browser/content_blocker",
     "//haze/browser/tracking_params",
-
-    # Not called yet (the network hook is the next step), but in the build so
-    # it compiles with chrome everywhere and its crates are in chrome://credits.
-    "//haze/components/content_blocker",
     "//haze/components/prefs",
   ]
 }
@@ -25,7 +23,25 @@ test("haze_unittests") {
     "//base/test:run_all_unittests",
     "//haze/browser:unit_tests",
     "//haze/components/content_blocker:unit_tests",
+    "//haze/components/content_blocker/content:unit_tests",
     "//haze/components/default_prefs:unit_tests",
     "//haze/components/tracking_params:unit_tests",
+  ]
+}
+
+# Haze's browser tests, on Chromium's in-process browser test harness. Not
+# part of Chromium's browser_tests: ungoogled's source tree cannot build that
+# (it lacks test data and sources ungoogled prunes), while this needs only the
+# test data scripts/fetch_testdata.py extracts.
+test("haze_browser_tests") {
+  use_xvfb = use_xvfb_in_this_config
+  defines = [ "HAS_OUT_OF_PROC_TEST_RUNNER" ]
+  deps = [
+    "//chrome:packed_resources",
+    "//chrome:resources",
+    "//chrome:strings",
+    "//chrome/test:test_support",
+    "//chrome/test/base:browser_tests_runner",
+    "//haze/browser/content_blocker:browser_tests",
   ]
 }

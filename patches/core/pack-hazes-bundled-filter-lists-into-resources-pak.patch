@@ -1,0 +1,51 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Haze <patches@haze.invalid>
+Date: Tue, 1 Dec 2026 09:39:05 +0100
+Subject: [PATCH] Pack Haze's bundled filter lists into resources.pak
+
+Why: The content blocker ships a snapshot of its default filter lists, built
+by //haze/third_party/filter_lists from the files
+scripts/fetch_filter_lists.py downloads. Their grd needs a resource ID range,
+and the pak goes into resources.pak like Chromium's other unscaled data.
+Security-relevant: no
+Area: core
+---
+ chrome/chrome_paks.gni               | 2 ++
+ tools/gritsettings/resource_ids.spec | 4 ++++
+ 2 files changed, 6 insertions(+)
+
+diff --git a/chrome/chrome_paks.gni b/chrome/chrome_paks.gni
+index 918f760..b3ae751 100644
+--- a/chrome/chrome_paks.gni
++++ b/chrome/chrome_paks.gni
+@@ -159,6 +159,7 @@ template("chrome_extra_paks") {
+       "$root_gen_dir/components/version_ui_resources.pak",
+       "$root_gen_dir/content/content_resources.pak",
+       "$root_gen_dir/content/histograms_resources.pak",
++      "$root_gen_dir/haze/third_party/filter_lists/haze_filter_lists.pak",
+       "$root_gen_dir/mojo/public/js/mojo_bindings_resources.pak",
+       "$root_gen_dir/net/net_resources.pak",
+       "$root_gen_dir/services/device/public/cpp/usb/usb_ids_resources.pak",
+@@ -195,6 +196,7 @@ template("chrome_extra_paks") {
+       "//components/resources",
+       "//content:content_resources",
+       "//content/browser/resources",
++      "//haze/third_party/filter_lists",
+       "//mojo/public/js:resources",
+       "//net:net_resources",
+       "//services/device/public/cpp/usb:usb_ids_resources",
+diff --git a/tools/gritsettings/resource_ids.spec b/tools/gritsettings/resource_ids.spec
+index 3d5e785..ccab223 100644
+--- a/tools/gritsettings/resource_ids.spec
++++ b/tools/gritsettings/resource_ids.spec
+@@ -1807,6 +1807,10 @@
+     "messages": [10240],
+   },
+ 
++  "haze/third_party/filter_lists/filter_lists.grd": {
++    "includes": [10340],
++  },
++
+   "<(SHARED_INTERMEDIATE_DIR)/THIS_IS_A_PLACEHOLDER.grd": {
+     "META": {"sizes": {"includes": [800]}},
+     "includes": [12000],

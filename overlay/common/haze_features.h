@@ -14,6 +14,10 @@ namespace haze::features {
 // turns the stripping off per profile.
 BASE_DECLARE_FEATURE(kHazeStripTrackingParameters);
 
+// Blocks requests that match the bundled filter lists, in main frames, frames
+// and workers. The HAZE_CONTENT_BLOCKER content setting turns it off per site.
+BASE_DECLARE_FEATURE(kHazeContentBlocker);
+
 }  // namespace haze::features
 
 #endif  // HAZE_COMMON_HAZE_FEATURES_H_

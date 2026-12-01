@@ -8,6 +8,8 @@ source_set("content_blocker") {
   sources = [
     "engine.cc",
     "engine.h",
+    "shared_engine.cc",
+    "shared_engine.h",
   ]
   public_deps = [
     "//base",
@@ -47,10 +49,25 @@ source_set("domain_resolver") {
 
 source_set("unit_tests") {
   testonly = true
-  sources = [ "engine_unittest.cc" ]
+  sources = [
+    "engine_unittest.cc",
+    "shared_engine_unittest.cc",
+  ]
   deps = [
     ":content_blocker",
+    "//base/test:test_support",
     "//testing/gtest",
+    "//url",
+  ]
+}
+
+# Measures an engine built from real lists; see footprint_main.cc.
+executable("haze_content_blocker_footprint") {
+  testonly = true
+  sources = [ "footprint_main.cc" ]
+  deps = [
+    ":content_blocker",
+    "//base",
     "//url",
   ]
 }

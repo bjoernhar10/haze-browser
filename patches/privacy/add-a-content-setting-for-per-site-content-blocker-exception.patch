@@ -1,0 +1,77 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Haze <patches@haze.invalid>
+Date: Tue, 1 Dec 2026 09:39:54 +0100
+Subject: [PATCH] Add a content setting for per-site content blocker exceptions
+
+Why: Haze's content blocker is on everywhere; a site the user makes an
+exception for is stored as a content setting, so it follows Chromium's
+patterns, incognito inheritance and clearing like every other site setting.
+A new type needs its enum value, registration and histogram slot; it has no
+settings page yet.
+Security-relevant: no
+Area: privacy
+---
+ chrome/browser/ui/webui/settings/site_settings_helper.cc | 1 +
+ .../core/browser/content_settings_registry.cc            | 9 +++++++++
+ .../core/common/content_settings_types.mojom             | 4 ++++
+ .../core/common/content_settings_uma_constants.h         | 1 +
+ 4 files changed, 15 insertions(+)
+
+diff --git a/chrome/browser/ui/webui/settings/site_settings_helper.cc b/chrome/browser/ui/webui/settings/site_settings_helper.cc
+index d65d7f2..173b8aa 100644
+--- a/chrome/browser/ui/webui/settings/site_settings_helper.cc
++++ b/chrome/browser/ui/webui/settings/site_settings_helper.cc
+@@ -262,6 +262,7 @@ constexpr auto kContentSettingsTypeGroupNames = std::to_array<
+     {ContentSettingsType::LOCAL_NETWORK_ACCESS, nullptr},
+     {ContentSettingsType::SUB_APPS_WITHOUT_PROMPTS, nullptr},
+     {ContentSettingsType::SUSPICIOUS_SITE_WARNING_DATA, nullptr},
++    {ContentSettingsType::HAZE_CONTENT_BLOCKER, nullptr},
+ });
+ 
+ static_assert(
+diff --git a/components/content_settings/core/browser/content_settings_registry.cc b/components/content_settings/core/browser/content_settings_registry.cc
+index fe3eded..3672bfd 100644
+--- a/components/content_settings/core/browser/content_settings_registry.cc
++++ b/components/content_settings/core/browser/content_settings_registry.cc
+@@ -830,6 +830,15 @@ void ContentSettingsRegistry::Init() {
+            WebsiteSettingsRegistry::DESKTOP,
+            ContentSettingsInfo::INHERIT_IN_INCOGNITO,
+            PermissionSettingsInfo::EXCEPTIONS_ON_SECURE_AND_INSECURE_ORIGINS);
++
++  Register(ContentSettingsType::HAZE_CONTENT_BLOCKER, "haze-content-blocker",
++           CONTENT_SETTING_BLOCK, WebsiteSettingsInfo::UNSYNCABLE,
++           /*allowlisted_primary_schemes=*/{},
++           /*valid_settings=*/{CONTENT_SETTING_ALLOW, CONTENT_SETTING_BLOCK},
++           WebsiteSettingsInfo::TOP_ORIGIN_ONLY_SCOPE,
++           WebsiteSettingsRegistry::ALL_PLATFORMS,
++           ContentSettingsInfo::INHERIT_IN_INCOGNITO,
++           PermissionSettingsInfo::EXCEPTIONS_ON_SECURE_AND_INSECURE_ORIGINS);
+ }
+ 
+ void ContentSettingsRegistry::Register(
+diff --git a/components/content_settings/core/common/content_settings_types.mojom b/components/content_settings/core/common/content_settings_types.mojom
+index 26387f4..088771c 100644
+--- a/components/content_settings/core/common/content_settings_types.mojom
++++ b/components/content_settings/core/common/content_settings_types.mojom
+@@ -483,5 +483,9 @@ enum ContentSettingsType {
+ 
+   // Stores allowlist decisions for Suspicious Site Warnings.
+   SUSPICIOUS_SITE_WARNING_DATA,
++
++  // Haze's content blocker, per top-level site. BLOCK (the default): requests
++  // matching the filter lists are blocked; ALLOW: the user made an exception.
++  HAZE_CONTENT_BLOCKER,
+ };
+ // LINT.ThenChange(//components/content_settings/core/common/content_settings_uma_constants.h:kContentSettingsTypeToHistogramValue)
+diff --git a/components/content_settings/core/common/content_settings_uma_constants.h b/components/content_settings/core/common/content_settings_uma_constants.h
+index 9a372a2..58790b4 100644
+--- a/components/content_settings/core/common/content_settings_uma_constants.h
++++ b/components/content_settings/core/common/content_settings_uma_constants.h
+@@ -171,6 +171,7 @@ inline constexpr auto kContentSettingsTypeToHistogramValue =
+         {ContentSettingsType::SUB_APPS_WITHOUT_PROMPTS, 145},
+         {ContentSettingsType::INLINE_CUE_MENU, 146},
+         {ContentSettingsType::SUSPICIOUS_SITE_WARNING_DATA, 147},
++        {ContentSettingsType::HAZE_CONTENT_BLOCKER, 148},
+ 
+         // As mentioned at the top, please don't forget to update ContentType in
+         // enums.xml when you add entries here!

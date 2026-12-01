@@ -1,0 +1,18 @@
+# Copyright 2026 The Haze Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+import("//tools/grit/grit_rule.gni")
+
+# The bundled filter lists, packed into resources.pak (chrome/chrome_paks.gni).
+# The lists are text from third parties, so they are credited from this
+# directory's README.chromium.
+grit("filter_lists") {
+  source = "filter_lists.grd"
+  outputs = [
+    "grit/haze_filter_lists.h",
+    "haze_filter_lists.pak",
+  ]
+  output_dir = "$root_gen_dir/haze/third_party/filter_lists"
+  use_brotli = true
+}

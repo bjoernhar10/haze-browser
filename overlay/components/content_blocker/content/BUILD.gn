@@ -1,0 +1,38 @@
+# Copyright 2026 The Haze Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+# The content-layer half of the blocker: what hooks it into a URLLoaderFactory.
+# No dependency on //chrome, so it can serve another embedder later.
+source_set("content") {
+  sources = [
+    "blocking_url_loader_factory.cc",
+    "blocking_url_loader_factory.h",
+  ]
+  public_deps = [
+    "//haze/components/content_blocker",
+    "//mojo/public/cpp/bindings",
+    "//services/network/public/cpp",
+    "//services/network/public/mojom",
+    "//url",
+  ]
+  deps = [
+    "//base",
+    "//net",
+  ]
+}
+
+source_set("unit_tests") {
+  testonly = true
+  sources = [ "blocking_url_loader_factory_unittest.cc" ]
+  deps = [
+    ":content",
+    "//base/test:test_support",
+    "//mojo/public/cpp/bindings",
+    "//net",
+    "//net/traffic_annotation:test_support",
+    "//services/network:test_support",
+    "//services/network/public/cpp",
+    "//testing/gtest",
+  ]
+}

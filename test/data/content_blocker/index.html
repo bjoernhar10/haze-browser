@@ -1,0 +1,100 @@
+<!doctype html>
+<!-- Copyright 2026 The Haze Authors
+     Use of this source code is governed by a BSD-style license that can be
+     found in the LICENSE file.
+
+     Manual check for the content blocker (step 12). Open it from a local
+     server, e.g. `python3 -m http.server -d test/data/content_blocker`, and
+     each row says whether the request was blocked. The ad and tracker URLs
+     are on EasyList / EasyPrivacy / Peter Lowe's list; the controls are not.
+     Loading this page contacts those hosts when they are not blocked. -->
+<meta charset="utf-8">
+<title>Content blocker test page</title>
+<style>
+  body { font: 14px system-ui, sans-serif; margin: 24px; }
+  table { border-collapse: collapse; }
+  td, th { padding: 4px 12px; text-align: left; border-bottom: 1px solid #ddd; }
+  .blocked { color: #1a7f37; }
+  .loaded { color: #b42318; }
+  .control.loaded { color: #1a7f37; }
+  .control.blocked { color: #b42318; }
+</style>
+<h1>Content blocker test page</h1>
+<p>Green means as expected: ads and trackers blocked, controls loaded.</p>
+<table>
+  <thead><tr><th>Kind</th><th>Type</th><th>URL</th><th>Result</th></tr></thead>
+  <tbody id="rows"></tbody>
+</table>
+<script>
+  // [kind, type, url]; kind "control" should load, everything else should not.
+  const requests = [
+    ['ad', 'script', 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js'],
+    ['ad', 'script', 'https://securepubads.g.doubleclick.net/tag/js/gpt.js'],
+    ['ad', 'image', 'https://ad.doubleclick.net/favicon.ico'],
+    ['ad', 'frame', 'https://googleads.g.doubleclick.net/pagead/ads'],
+    ['tracker', 'script', 'https://www.google-analytics.com/analytics.js'],
+    ['tracker', 'script', 'https://www.googletagmanager.com/gtag/js?id=G-TEST'],
+    ['tracker', 'script', 'https://connect.facebook.net/en_US/fbevents.js'],
+    ['tracker', 'image', 'https://www.facebook.com/tr?id=1&ev=PageView'],
+    ['tracker', 'script', 'https://bat.bing.com/bat.js'],
+    ['tracker', 'fetch', 'https://stats.g.doubleclick.net/g/collect'],
+    ['tracker', 'beacon', 'https://www.google-analytics.com/g/collect'],
+    ['tracker', 'worker', 'https://www.google-analytics.com/analytics.js'],
+    ['control', 'script', 'https://cdn.jsdelivr.net/npm/lodash@4.17.21/lodash.min.js'],
+    ['control', 'image', 'https://www.wikipedia.org/static/favicon/wikipedia.ico'],
+  ];
+
+  function row(kind, type, url) {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${kind}</td><td>${type}</td><td></td><td>…</td>`;
+    tr.children[2].textContent = url;
+    document.getElementById('rows').append(tr);
+    return (loaded) => {
+      const cell = tr.children[3];
+      cell.textContent = loaded ? 'loaded' : 'blocked';
+      cell.className = (kind === 'control' ? 'control ' : '') +
+                       (loaded ? 'loaded' : 'blocked');
+    };
+  }
+
+  function load(type, url) {
+    switch (type) {
+      case 'script':
+      case 'image':
+      case 'frame': {
+        const tag = {script: 'script', image: 'img', frame: 'iframe'}[type];
+        const element = document.createElement(tag);
+        // A frame fires onload for an error page too; a blocked one has no
+        // document the page can see, which is all this page can tell apart.
+        const done = new Promise((resolve) => {
+          element.onload = () => resolve(true);
+          element.onerror = () => resolve(false);
+        });
+        element.src = url;
+        if (type === 'frame') element.hidden = true;
+        document.body.append(element);
+        return done;
+      }
+      case 'fetch':
+        return fetch(url, {mode: 'no-cors'}).then(() => true, () => false);
+      case 'beacon':
+        // sendBeacon() cannot report the result; fetch(keepalive) is the same
+        // request type ($ping) and can.
+        return fetch(url, {mode: 'no-cors', keepalive: true, method: 'POST'})
+            .then(() => true, () => false);
+      case 'worker': {
+        const source = `fetch(${JSON.stringify(url)}, {mode: 'no-cors'})
+            .then(() => postMessage(true), () => postMessage(false));`;
+        const worker = new Worker(URL.createObjectURL(
+            new Blob([source], {type: 'text/javascript'})));
+        return new Promise((resolve) => {
+          worker.onmessage = (event) => resolve(event.data);
+        });
+      }
+    }
+  }
+
+  for (const [kind, type, url] of requests) {
+    load(type, url).then(row(kind, type, url));
+  }
+</script>

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The filter list snapshot scripts/fetch_filter_lists.py downloads at build
+     time (lists.json). The files are not in git; the paths are relative to
+     this file's copy in build/src/haze/third_party/filter_lists. -->
+<grit latest_public_release="0" current_release="1">
+  <outputs>
+    <output filename="grit/haze_filter_lists.h" type="rc_header">
+      <emit emit_type='prepend'></emit>
+    </output>
+    <output filename="haze_filter_lists.pak" type="data_package" />
+  </outputs>
+  <release seq="1">
+    <includes>
+      <include name="IDR_HAZE_FILTER_LIST_EASYLIST" file="../../../third_party/haze_filter_lists/easylist.txt" type="BINDATA" compress="brotli" />
+      <include name="IDR_HAZE_FILTER_LIST_EASYPRIVACY" file="../../../third_party/haze_filter_lists/easyprivacy.txt" type="BINDATA" compress="brotli" />
+      <include name="IDR_HAZE_FILTER_LIST_UBLOCK_FILTERS" file="../../../third_party/haze_filter_lists/ublock-filters.txt" type="BINDATA" compress="brotli" />
+      <include name="IDR_HAZE_FILTER_LIST_UBLOCK_PRIVACY" file="../../../third_party/haze_filter_lists/ublock-privacy.txt" type="BINDATA" compress="brotli" />
+      <include name="IDR_HAZE_FILTER_LIST_UBLOCK_UNBREAK" file="../../../third_party/haze_filter_lists/ublock-unbreak.txt" type="BINDATA" compress="brotli" />
+      <include name="IDR_HAZE_FILTER_LIST_PETER_LOWE" file="../../../third_party/haze_filter_lists/peter-lowe.txt" type="BINDATA" compress="brotli" />
+    </includes>
+  </release>
+</grit>

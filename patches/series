@@ -20,3 +20,6 @@ core/pack-hazes-ui-strings-into-the-locale-paks.patch
 ui/add-copy-clean-link-to-the-link-context-menu.patch
 win/build-windows-message-tables-with-mc-exe.patch
 mac/skip-the-screen-ai-sandbox-setup-when-screen-ai-is-not-built.patch
+core/pack-hazes-bundled-filter-lists-into-resources-pak.patch
+privacy/add-a-content-setting-for-per-site-content-blocker-exception.patch
+privacy/hook-hazes-content-blocker-into-url-loader-factories-and-web.patch

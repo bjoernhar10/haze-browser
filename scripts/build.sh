@@ -98,6 +98,7 @@ main() {
 
   haze_exclude_generated
   sync_overlay
+  fetch_filter_lists
   ensure_toolchain
   ensure_gn
   write_args
@@ -115,6 +116,13 @@ sync_overlay() {
   haze_step "syncing overlay/ -> build/src/haze/"
   mkdir -p "${HAZE_SRC_HAZE_DIR}"
   haze_run rsync -a --delete "${HAZE_OVERLAY_DIR}/" "${HAZE_SRC_HAZE_DIR}/"
+}
+
+# The content blocker's bundled lists are a snapshot fetched once per tree;
+# scripts/fetch_filter_lists.py --update takes a new one.
+fetch_filter_lists() {
+  haze_step "filter lists"
+  haze_run "${HAZE_PYTHON}" -I "${HAZE_SCRIPTS_DIR}/fetch_filter_lists.py"
 }
 
 ensure_toolchain() {
@@ -452,6 +460,10 @@ generate() {
 compile() {
   haze_step "ninja: $*"
   cd "${HAZE_SRC_DIR}"
+  case " $* " in
+    *" haze_browser_tests "*)
+      haze_run "${HAZE_PYTHON}" -I "${HAZE_SCRIPTS_DIR}/fetch_testdata.py" ninja "${OUT_DIR}" "$@" ;;
+  esac
   haze_run "${HAZE_PYTHON}" -I "${HAZE_SCRIPTS_DIR}/check_sources.py" ninja "${OUT_DIR}" "$@"
   if [ -z "${HAZE_BUILD_DEADLINE:-}" ]; then
     haze_run ninja -C "${OUT_DIR}" -j "$(haze_jobs)" "$@"

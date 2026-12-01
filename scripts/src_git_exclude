@@ -5,6 +5,11 @@
 
 # A copy of overlay/, which is the source of truth.
 /haze/
+# The filter list snapshot scripts/fetch_filter_lists.py downloads.
+/third_party/haze_filter_lists/
+# Test data scripts/fetch_testdata.py extracts for haze_browser_tests; the
+# few files the lite tarball has stay tracked.
+/chrome/test/data/
 # Tools the build scripts fetch from DEPS or link from the host.
 /third_party/cpython3/
 /third_party/node/linux/
