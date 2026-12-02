@@ -11,8 +11,8 @@ Area: ui
  .../browser/resources/settings/ensure_lazy_loaded.ts  |   1 +
  .../haze_shields_page/shields_browser_proxy.ts        |  72 +++++
  .../settings/haze_shields_page/shields_page.css       |  22 ++
- .../settings/haze_shields_page/shields_page.html.ts   |  91 +++++++
- .../settings/haze_shields_page/shields_page.ts        | 136 ++++++++++
+ .../settings/haze_shields_page/shields_page.html.ts   |  91 ++++++
+ .../settings/haze_shields_page/shields_page.ts        | 145 ++++++++++
  chrome/browser/resources/settings/lazy_load.ts        |   1 +
  chrome/browser/resources/settings/route.ts            |   3 +
  chrome/browser/resources/settings/router.ts           |   1 +
@@ -22,7 +22,7 @@ Area: ui
  chrome/browser/ui/webui/settings/DEPS                 |   1 +
  .../settings/settings_localized_strings_provider.cc   |   2 +
  chrome/browser/ui/webui/settings/settings_ui.cc       |   2 +
- 15 files changed, 349 insertions(+)
+ 15 files changed, 358 insertions(+)
 
 diff --git a/chrome/browser/resources/settings/BUILD.gn b/chrome/browser/resources/settings/BUILD.gn
 index 480df5a..576ce51 100644
@@ -166,7 +166,7 @@ index 0000000..6563264
 +}
 diff --git a/chrome/browser/resources/settings/haze_shields_page/shields_page.html.ts b/chrome/browser/resources/settings/haze_shields_page/shields_page.html.ts
 new file mode 100644
-index 0000000..d220305
+index 0000000..2f45643
 --- /dev/null
 +++ b/chrome/browser/resources/settings/haze_shields_page/shields_page.html.ts
 @@ -0,0 +1,91 @@
@@ -188,7 +188,7 @@ index 0000000..d220305
 +      <div class="secondary">$i18n{hazeShieldsUpdatesDescription}</div>
 +    </div>
 +    <cr-toggle aria-labelledby="updatesLabel"
-+        ?checked="${this.state_?.updatesEnabled}"
++        ?checked="${!!this.state_?.updatesEnabled}"
 +        @change="${this.onUpdatesChange_}">
 +    </cr-toggle>
 +  </div>
@@ -200,7 +200,7 @@ index 0000000..d220305
 +    <div class="cr-row">
 +      <div class="flex cr-padded-text">${list.title}</div>
 +      <cr-toggle aria-label="${list.title}" ?checked="${list.enabled}"
-+          @change="${(e: CustomEvent<boolean>) => this.onListChange_(list, e)}">
++          data-list-id="${list.id}" @change="${this.onListChange_}">
 +      </cr-toggle>
 +    </div>
 +  `)}
@@ -208,8 +208,8 @@ index 0000000..d220305
 +    <div class="cr-row">
 +      <div class="flex cr-padded-text url">${url}</div>
 +      <cr-icon-button class="icon-clear" title="$i18n{hazeShieldsRemove}"
-+          aria-label="$i18n{hazeShieldsRemove}"
-+          @click="${() => this.onRemoveListClick_(url)}">
++          aria-label="$i18n{hazeShieldsRemove}" data-url="${url}"
++          @click="${this.onRemoveListClick_}">
 +      </cr-icon-button>
 +    </div>
 +  `)}
@@ -218,7 +218,7 @@ index 0000000..d220305
 +        placeholder="https://" type="url" .value="${this.newListUrl_}"
 +        ?invalid="${this.newListInvalid_}"
 +        error-message="$i18n{hazeShieldsAddListInvalid}"
-+        @value-changed="${this.onNewListInput_}">
++        @value-changed="${this.onNewListValueChanged_}">
 +    </cr-input>
 +    <cr-button ?disabled="${!this.newListUrl_}"
 +        @click="${this.onAddListClick_}">
@@ -232,7 +232,7 @@ index 0000000..d220305
 +  <div class="cr-row continuation rules">
 +    <cr-textarea class="flex" label="$i18n{hazeShieldsRulesDescription}"
 +        rows="6" spellcheck="false" .value="${this.rules_}"
-+        @value-changed="${this.onRulesInput_}">
++        @value-changed="${this.onRulesValueChanged_}">
 +    </cr-textarea>
 +  </div>
 +  <div class="cr-row continuation save">
@@ -245,28 +245,28 @@ index 0000000..d220305
 +  <div class="cr-row continuation">
 +    <h2 class="cr-title-text">$i18n{hazeShieldsExceptions}</h2>
 +  </div>
-+  ${this.state_?.exceptions.length ? this.state_.exceptions.map(pattern => html`
-+    <div class="cr-row">
-+      <div class="flex cr-padded-text url">${pattern}</div>
-+      <cr-icon-button class="icon-clear" title="$i18n{hazeShieldsRemove}"
-+          aria-label="$i18n{hazeShieldsRemove}"
-+          @click="${() => this.onRemoveExceptionClick_(pattern)}">
-+      </cr-icon-button>
-+    </div>
-+  `) : html`
++  ${!this.state_?.exceptions.length ? html`
 +    <div class="cr-row">
 +      <div class="secondary">$i18n{hazeShieldsNoExceptions}</div>
 +    </div>
-+  `}
++  ` : (this.state_?.exceptions || []).map(pattern => html`
++    <div class="cr-row">
++      <div class="flex cr-padded-text url">${pattern}</div>
++      <cr-icon-button class="icon-clear" title="$i18n{hazeShieldsRemove}"
++          aria-label="$i18n{hazeShieldsRemove}" data-pattern="${pattern}"
++          @click="${this.onRemoveExceptionClick_}">
++      </cr-icon-button>
++    </div>
++  `)}
 +</settings-section>
 +<!--_html_template_end_-->`;
 +}
 diff --git a/chrome/browser/resources/settings/haze_shields_page/shields_page.ts b/chrome/browser/resources/settings/haze_shields_page/shields_page.ts
 new file mode 100644
-index 0000000..96c066d
+index 0000000..5056883
 --- /dev/null
 +++ b/chrome/browser/resources/settings/haze_shields_page/shields_page.ts
-@@ -0,0 +1,136 @@
+@@ -0,0 +1,145 @@
 +// Copyright 2026 The Haze Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -292,7 +292,7 @@ index 0000000..96c066d
 +import {getSearchManager} from '../search_settings.js';
 +import type {SettingsPlugin} from '../settings_main/settings_plugin.js';
 +
-+import type {FilterList, ShieldsBrowserProxy, ShieldsState} from './shields_browser_proxy.js';
++import type {ShieldsBrowserProxy, ShieldsState} from './shields_browser_proxy.js';
 +import {ShieldsBrowserProxyImpl} from './shields_browser_proxy.js';
 +import {getCss} from './shields_page.css.js';
 +import {getHtml} from './shields_page.html.js';
@@ -350,11 +350,14 @@ index 0000000..96c066d
 +    this.browserProxy_.setUpdatesEnabled(e.detail);
 +  }
 +
-+  protected onListChange_(list: FilterList, e: CustomEvent<boolean>) {
-+    this.browserProxy_.setListEnabled(list.id, e.detail);
++  protected onListChange_(e: CustomEvent<boolean>) {
++    const id = (e.target as HTMLElement).dataset['listId'];
++    if (id) {
++      this.browserProxy_.setListEnabled(id, e.detail);
++    }
 +  }
 +
-+  protected onNewListInput_(e: CustomEvent<{value: string}>) {
++  protected onNewListValueChanged_(e: CustomEvent<{value: string}>) {
 +    this.newListUrl_ = e.detail.value;
 +    this.newListInvalid_ = false;
 +  }
@@ -368,11 +371,14 @@ index 0000000..96c066d
 +    }
 +  }
 +
-+  protected onRemoveListClick_(url: string) {
-+    this.browserProxy_.removeCustomList(url);
++  protected onRemoveListClick_(e: Event) {
++    const url = (e.currentTarget as HTMLElement).dataset['url'];
++    if (url) {
++      this.browserProxy_.removeCustomList(url);
++    }
 +  }
 +
-+  protected onRulesInput_(e: CustomEvent<{value: string}>) {
++  protected onRulesValueChanged_(e: CustomEvent<{value: string}>) {
 +    this.rules_ = e.detail.value;
 +  }
 +
@@ -384,8 +390,11 @@ index 0000000..96c066d
 +    this.browserProxy_.setCustomRules(this.rules_);
 +  }
 +
-+  protected onRemoveExceptionClick_(pattern: string) {
-+    this.browserProxy_.removeException(pattern);
++  protected onRemoveExceptionClick_(e: Event) {
++    const pattern = (e.currentTarget as HTMLElement).dataset['pattern'];
++    if (pattern) {
++      this.browserProxy_.removeException(pattern);
++    }
 +  }
 +
 +  // SettingsPlugin implementation
