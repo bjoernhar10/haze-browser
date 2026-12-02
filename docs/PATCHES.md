@@ -184,7 +184,7 @@ Chromium's on purpose: a Haze value would be a fingerprinting signal.
 | 26 | `privacy/register-hazes-local-state-prefs-after-chromium-registers-it.patch` | privacy | Register Haze's local state prefs after Chromium registers its own | no |
 | 27 | `ui/add-a-page-action-for-hazes-shields-button.patch` | ui | Add a page action for Haze's Shields button | no |
 | 28 | `ui/add-the-shields-page-to-chrome-settings.patch` | ui | Add the Shields page to chrome://settings | no |
-| 29 | `core/leave-the-pdf-searchify-test-out-of-the-webui-test-build.patch` | core | Leave the PDF searchify test out of the WebUI test build | no |
+| 29 | `core/leave-webui-tests-that-ungoogled-breaks-out-of-the-test-buil.patch` | core | Leave WebUI tests that ungoogled breaks out of the test build | no |
 | 30 | `privacy/hook-hazes-element-hiding-into-frames.patch` | privacy | Hook Haze's element hiding into frames | yes |
 
 One dep line in `chrome/browser/BUILD.gn` adds `//haze` to the browser's
