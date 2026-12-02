@@ -25,7 +25,7 @@
 #include "haze/components/content_blocker/shared_engine.h"
 #include "net/base/isolation_info.h"
 #include "net/http/http_request_headers.h"
-#include "services/network/public/mojom/http_header.mojom.h"
+#include "services/network/public/mojom/websocket.mojom.h"
 #include "url/gurl.h"
 #include "url/origin.h"
 
