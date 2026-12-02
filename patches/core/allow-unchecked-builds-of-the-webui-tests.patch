@@ -1,0 +1,44 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Haze <patches@haze.invalid>
+Date: Wed, 2 Dec 2026 09:05:32 +0100
+Subject: [PATCH] Allow unchecked builds of the WebUI tests
+
+Why: haze_browser_tests needs Chromium's test support, which bundles every
+WebUI test, and ungoogled's trimmed pages break the types of many of them.
+scripts/fetch_testdata.py sets noCheck in the two tsconfig bases the tests
+share; this lets those two files through the tsconfig validation.
+Security-relevant: no
+Area: core
+---
+ tools/typescript/validate_tsconfig.py | 11 ++++++++++
+ 1 file changed, 11 insertions(+)
+
+diff --git a/tools/typescript/validate_tsconfig.py b/tools/typescript/validate_tsconfig.py
+index 16ba026..c5d7c68 100644
+--- a/tools/typescript/validate_tsconfig.py
++++ b/tools/typescript/validate_tsconfig.py
+@@ -58,6 +58,11 @@ _allowed_compiler_options = {
+   'types': None,
+ }
+ 
++_haze_unchecked_test_configs = (
++  'chrome/test/data/webui/tsconfig_base.json',
++  'chrome/test/data/webui/tsconfig_base_lit.json',
++)
++
+ _ash_configs = [
+   'ash/webui/camera_app_ui/resources/tsconfig_base.json',
+   'ash/webui/recorder_app_ui/resources/tsconfig_base.json',
+@@ -111,6 +116,12 @@ def validateTsconfigJson(tsconfig, tsconfig_file, is_base_tsconfig):
+ 
+     if not is_base_tsconfig:
+       for param, param_value in tsconfig['compilerOptions'].items():
++        # Haze builds the WebUI tests only for test support's resources and
++        # never runs them; scripts/fetch_testdata.py turns their type checks
++        # off, since ungoogled's trimmed pages break their types.
++        if param == 'noCheck' and tsconfig_file.endswith(
++            _haze_unchecked_test_configs):
++          continue
+         if param not in _allowed_compiler_options:
+           if (
+             param != 'useDefineForClassFields'

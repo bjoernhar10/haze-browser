@@ -185,6 +185,7 @@ Chromium's on purpose: a Haze value would be a fingerprinting signal.
 | 27 | `ui/add-a-page-action-for-hazes-shields-button.patch` | ui | Add a page action for Haze's Shields button | no |
 | 28 | `ui/add-the-shields-page-to-chrome-settings.patch` | ui | Add the Shields page to chrome://settings | no |
 | 29 | `privacy/hook-hazes-element-hiding-into-frames.patch` | privacy | Hook Haze's element hiding into frames | yes |
+| 30 | `core/allow-unchecked-builds-of-the-webui-tests.patch` | core | Allow unchecked builds of the WebUI tests | no |
 
 One dep line in `chrome/browser/BUILD.gn` adds `//haze` to the browser's
 `deps`, which puts `overlay/BUILD.gn`'s `group("haze")` in the build graph.
