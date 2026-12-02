@@ -15,9 +15,15 @@ nothing under chrome/test/data is missing.
 
 The tarball is kept in build/download_cache. The downloaded archive is
 untrusted: only regular files with the listed names are taken from it.
+
+The WebUI tests get built but never run: test support only needs their
+resource bundle. ungoogled removes UI some of them use (the Web Store link,
+update status, sync), so they no longer type-check. Their shared tsconfig
+bases get "noCheck": the TypeScript is emitted as it is, unchecked.
 """
 
 import hashlib
+import json
 import pathlib
 import re
 import subprocess
@@ -88,6 +94,25 @@ def download(name):
   return path
 
 
+# The tsconfig files every WebUI test library extends.
+UNCHECKED_TSCONFIGS = (
+    'chrome/test/data/webui/tsconfig_base.json',
+    'chrome/test/data/webui/tsconfig_base_lit.json',
+)
+
+
+def skip_type_checks():
+  for name in UNCHECKED_TSCONFIGS:
+    path = SRC_DIR / name
+    if not path.is_file():
+      continue
+    config = json.loads(path.read_text())
+    if config.setdefault('compilerOptions', {}).get('noCheck') is True:
+      continue
+    config['compilerOptions']['noCheck'] = True
+    path.write_text(json.dumps(config, indent=2) + '\n')
+
+
 def main(argv):
   if len(argv) < 3:
     sys.exit(__doc__)
@@ -95,6 +120,7 @@ def main(argv):
   wanted = {path for path in missing_sources(ninja, out_dir, targets)
             if path.startswith(TEST_DATA)}
   if not wanted:
+    skip_type_checks()
     return 0
 
   version = (ROOT / 'chromium_version.txt').read_text().strip()
@@ -121,6 +147,7 @@ def main(argv):
     for path in sorted(wanted - found)[:20]:
       print(f'  {path}', file=sys.stderr)
     return 1
+  skip_type_checks()
   return 0
 
 

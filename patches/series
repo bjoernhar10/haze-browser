@@ -26,5 +26,4 @@ privacy/hook-hazes-content-blocker-into-url-loader-factories-and-web.patch
 privacy/register-hazes-local-state-prefs-after-chromium-registers-it.patch
 ui/add-a-page-action-for-hazes-shields-button.patch
 ui/add-the-shields-page-to-chrome-settings.patch
-core/leave-webui-tests-that-ungoogled-breaks-out-of-the-test-buil.patch
 privacy/hook-hazes-element-hiding-into-frames.patch
