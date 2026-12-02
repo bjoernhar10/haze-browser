@@ -22,6 +22,8 @@
 #include "haze/browser/content_blocker/shields_tab_helper.h"
 #include "haze/common/haze_features.h"
 #include "haze/components/content_blocker/content/blocking_url_loader_factory.h"
+#include "haze/components/content_blocker/content/cosmetic_filters_host.h"
+#include "haze/components/content_blocker/mojom/cosmetic_filters.mojom.h"
 #include "haze/components/content_blocker/shared_engine.h"
 #include "net/base/isolation_info.h"
 #include "net/http/http_request_headers.h"
@@ -164,6 +166,22 @@ content::ContentBrowserClient::WebSocketFactory WrapWebSocketFactory(
                            std::move(auth_handler), std::move(header_client)));
       },
       frame->GetGlobalId(), std::move(source_url), std::move(factory));
+}
+
+void PopulateFrameBinders(
+    mojo::BinderMapWithContext<content::RenderFrameHost*>* map) {
+  map->Add<mojom::CosmeticFilters>(base::BindRepeating(
+      [](content::RenderFrameHost* frame,
+         mojo::PendingReceiver<mojom::CosmeticFilters> receiver) {
+        if (!base::FeatureList::IsEnabled(features::kHazeContentBlocker)) {
+          return;
+        }
+        CosmeticFiltersHost::Create(
+            frame, std::move(receiver), GetSharedEngine(),
+            base::BindRepeating(&IsBlockingOn,
+                                base::WrapRefCounted(SettingsFor(
+                                    frame->GetBrowserContext()))));
+      }));
 }
 
 void ConnectWebSocket(

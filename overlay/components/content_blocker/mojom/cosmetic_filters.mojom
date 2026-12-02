@@ -1,0 +1,18 @@
+// Copyright 2026 The Haze Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+module haze.content_blocker.mojom;
+
+// Element hiding for one document. The browser picks the rules for the
+// document's committed URL (never one the renderer names) and returns them as
+// CSS; the renderer injects it as a user stylesheet.
+interface CosmeticFilters {
+  // Hiding CSS from rules naming this page's host, and whether generic rules
+  // apply to the page at all (no exception for the site, no $generichide).
+  GetSpecificCss() => (string css, bool wants_generic);
+
+  // Hiding CSS from generic rules ("##.ad", "###banner") that match any of
+  // these class or id names found in the document.
+  GetGenericCss(array<string> classes, array<string> ids) => (string css);
+};

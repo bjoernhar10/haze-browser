@@ -51,6 +51,22 @@ struct MatchResult {
   std::string redirect_url;
 };
 
+// What element hiding needs for one page.
+struct CosmeticResources {
+  CosmeticResources();
+  CosmeticResources(CosmeticResources&&);
+  CosmeticResources& operator=(CosmeticResources&&);
+  ~CosmeticResources();
+
+  // Selectors to hide, from rules that name the page's host.
+  std::vector<std::string> hide_selectors;
+  // Class and id selectors that generic rules must leave alone on this page;
+  // pass them back to HiddenClassIdSelectors().
+  std::vector<std::string> exceptions;
+  // A $generichide exception: generic rules do not apply to this page.
+  bool generichide = false;
+};
+
 // Network filtering with adblock-rust on filter lists in Adblock Plus / uBlock
 // Origin syntax. Lives on one sequence: matching caches compiled regexes.
 class Engine {
@@ -75,6 +91,16 @@ class Engine {
   MatchResult Match(const GURL& url,
                     const GURL& source_url,
                     ResourceType type) const;
+
+  // Element hiding rules specific to the page at `url`.
+  CosmeticResources UrlCosmeticResources(const GURL& url) const;
+
+  // Selectors of generic rules ("##.ad", "###banner") that match any of the
+  // page's `classes` or `ids`, minus the page's `exceptions`.
+  std::vector<std::string> HiddenClassIdSelectors(
+      std::vector<std::string> classes,
+      std::vector<std::string> ids,
+      std::vector<std::string> exceptions) const;
 
  private:
   explicit Engine(rust::Box<internal::Engine> engine);

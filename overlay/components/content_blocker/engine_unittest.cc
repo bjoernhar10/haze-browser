@@ -4,8 +4,11 @@
 
 #include "haze/components/content_blocker/engine.h"
 
+#include <algorithm>
 #include <memory>
+#include <string>
 #include <string_view>
+#include <vector>
 
 #include "testing/gtest/include/gtest/gtest.h"
 #include "url/gurl.h"
@@ -29,6 +32,10 @@ constexpr std::string_view kList = R"(! Title: Haze test list
 ||a.github.io^$third-party
 ||static.example.co.uk^$third-party
 example.org##.ad
+##.generic-ad
+###banner-ad
+example.net#@#.generic-ad
+@@||nogeneric.example^$generichide
 this is not a rule
 )";
 
@@ -169,6 +176,42 @@ TEST_F(HazeContentBlockerEngineTest, InvalidUtf8CostsOnlyThatRule) {
                           GURL("https://news.example/"), ResourceType::kScript)
                 .decision,
             Decision::kBlock);
+}
+
+TEST_F(HazeContentBlockerEngineTest, SiteSpecificHidingRules) {
+  CosmeticResources resources =
+      engine_->UrlCosmeticResources(GURL("https://www.example.org/news"));
+  EXPECT_EQ(resources.hide_selectors, std::vector<std::string>({".ad"}));
+  EXPECT_FALSE(resources.generichide);
+  EXPECT_TRUE(engine_->UrlCosmeticResources(GURL("https://other.example/"))
+                  .hide_selectors.empty());
+}
+
+TEST_F(HazeContentBlockerEngineTest, GenericRulesMatchClassesAndIds) {
+  std::vector<std::string> selectors = engine_->HiddenClassIdSelectors(
+      {"generic-ad", "content"}, {"banner-ad", "main"}, {});
+  std::sort(selectors.begin(), selectors.end());
+  EXPECT_EQ(selectors,
+            std::vector<std::string>({"#banner-ad", ".generic-ad"}));
+}
+
+TEST_F(HazeContentBlockerEngineTest, GenericRuleExceptions) {
+  CosmeticResources resources =
+      engine_->UrlCosmeticResources(GURL("https://example.net/"));
+  std::vector<std::string> selectors = engine_->HiddenClassIdSelectors(
+      {"generic-ad"}, {}, resources.exceptions);
+  EXPECT_TRUE(selectors.empty());
+}
+
+TEST_F(HazeContentBlockerEngineTest, GenerichideTurnsGenericRulesOff) {
+  EXPECT_TRUE(
+      engine_->UrlCosmeticResources(GURL("https://nogeneric.example/"))
+          .generichide);
+}
+
+TEST_F(HazeContentBlockerEngineTest, NoHidingOutsideTheWeb) {
+  EXPECT_TRUE(engine_->UrlCosmeticResources(GURL("file:///tmp/example.org"))
+                  .hide_selectors.empty());
 }
 
 }  // namespace

@@ -5,6 +5,8 @@
 //! The cxx bridge between haze::content_blocker::Engine and adblock-rust.
 //! engine.h is the API; nothing outside this directory uses the bridge.
 
+use std::collections::HashSet;
+
 use adblock::lists::{FilterSet, ParseOptions};
 use adblock::request::Request;
 use adblock::resources::Resource;
@@ -18,6 +20,16 @@ mod ffi {
         block: bool,
         /// The data: URL a $redirect rule asks for, or empty.
         redirect: String,
+    }
+
+    /// The element hiding rules for one page's URL.
+    struct CosmeticResources {
+        /// Selectors to hide, from rules naming the page's host.
+        hide_selectors: Vec<String>,
+        /// Class and id selectors generic rules must not hide on this page.
+        exceptions: Vec<String>,
+        /// A $generichide exception: no generic rules on this page.
+        generichide: bool,
     }
 
     extern "Rust" {
@@ -35,6 +47,13 @@ mod ffi {
             source_url: &str,
             request_type: &str,
         ) -> MatchResult;
+        fn url_cosmetic_resources(self: &Engine, url: &str) -> CosmeticResources;
+        fn hidden_class_id_selectors(
+            self: &Engine,
+            classes: Vec<String>,
+            ids: Vec<String>,
+            exceptions: Vec<String>,
+        ) -> Vec<String>;
     }
 
     unsafe extern "C++" {
@@ -112,5 +131,25 @@ impl Engine {
             block: result.should_block(),
             redirect: result.redirect.unwrap_or_default(),
         }
+    }
+
+    fn url_cosmetic_resources(&self, url: &str) -> ffi::CosmeticResources {
+        ensure_domain_resolver();
+        let resources = self.0.url_cosmetic_resources(url);
+        ffi::CosmeticResources {
+            hide_selectors: resources.hide_selectors.into_iter().collect(),
+            exceptions: resources.exceptions.into_iter().collect(),
+            generichide: resources.generichide,
+        }
+    }
+
+    fn hidden_class_id_selectors(
+        &self,
+        classes: Vec<String>,
+        ids: Vec<String>,
+        exceptions: Vec<String>,
+    ) -> Vec<String> {
+        let exceptions: HashSet<String> = exceptions.into_iter().collect();
+        self.0.hidden_class_id_selectors(classes, ids, &exceptions)
     }
 }

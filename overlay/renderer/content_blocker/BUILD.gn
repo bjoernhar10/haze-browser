@@ -1,0 +1,19 @@
+# Copyright 2026 The Haze Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+source_set("content_blocker") {
+  sources = [
+    "cosmetic_filter_agent.cc",
+    "cosmetic_filter_agent.h",
+  ]
+  public_deps = [ "//content/public/renderer" ]
+  deps = [
+    "//base",
+    "//haze/common:features",
+    "//haze/components/content_blocker/mojom",
+    "//mojo/public/cpp/bindings",
+    "//third_party/blink/public:blink",
+    "//url",
+  ]
+}

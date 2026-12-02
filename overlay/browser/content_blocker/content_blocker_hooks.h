@@ -9,6 +9,7 @@
 #include <string>
 
 #include "content/public/browser/content_browser_client.h"
+#include "mojo/public/cpp/bindings/binder_map.h"
 
 class GURL;
 
@@ -66,6 +67,11 @@ void ConnectWebSocket(
     mojo::PendingRemote<network::mojom::WebSocketHandshakeClient>
         handshake_client,
     mojo::PendingRemote<network::mojom::TrustedHeaderClient> header_client);
+
+// From PopulateChromeFrameBinders(): lets each frame's renderer ask for its
+// element hiding CSS (mojom::CosmeticFilters).
+void PopulateFrameBinders(
+    mojo::BinderMapWithContext<content::RenderFrameHost*>* map);
 
 // The engine every profile shares, built from the bundled lists the first
 // time it is needed.

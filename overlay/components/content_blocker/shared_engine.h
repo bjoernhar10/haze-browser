@@ -25,6 +25,9 @@ class SharedEngine {
   // Returns the filter lists' text. Runs on the engine's sequence.
   using ListsLoader = base::OnceCallback<std::vector<std::string>()>;
   using MatchCallback = base::OnceCallback<void(MatchResult)>;
+  using CosmeticCallback = base::OnceCallback<void(CosmeticResources)>;
+  using SelectorsCallback =
+      base::OnceCallback<void(std::vector<std::string>)>;
 
   SharedEngine();
   SharedEngine(const SharedEngine&) = delete;
@@ -42,6 +45,14 @@ class SharedEngine {
              const GURL& source_url,
              ResourceType type,
              MatchCallback callback) const;
+
+  // Engine::UrlCosmeticResources() and Engine::HiddenClassIdSelectors(),
+  // answered on the calling sequence; empty until the first Update().
+  void GetCosmeticResources(const GURL& url, CosmeticCallback callback) const;
+  void GetHiddenClassIdSelectors(std::vector<std::string> classes,
+                                 std::vector<std::string> ids,
+                                 std::vector<std::string> exceptions,
+                                 SelectorsCallback callback) const;
 
  private:
   class Holder;

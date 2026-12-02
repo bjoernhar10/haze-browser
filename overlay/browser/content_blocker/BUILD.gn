@@ -29,6 +29,8 @@ source_set("content_blocker") {
     "//haze/components/content_blocker",
     "//haze/components/content_blocker:prefs",
     "//haze/components/content_blocker/content",
+    "//haze/components/content_blocker/mojom",
+    "//mojo/public/cpp/bindings",
     "//net",
     "//services/network/public/cpp",
     "//services/network/public/mojom",

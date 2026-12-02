@@ -1,0 +1,82 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Haze <patches@haze.invalid>
+Date: Wed, 2 Dec 2026 08:28:35 +0100
+Subject: [PATCH] Hook Haze's element hiding into frames
+
+Why: The content blocker hides ads in pages with cosmetic filter rules. Each
+frame's renderer gets a small observer that injects the hiding CSS, and the
+browser binds the interface that serves it from the shared engine; both live
+in //haze.
+Security-relevant: yes
+Security: Adds one renderer-to-browser interface, bound per document (DocumentService). The browser picks the rules for the frame's committed URL, never one the renderer sends; class and id lists from the renderer are capped in count and length; the reply is CSS that can only hide elements, injected as a user stylesheet.
+Area: privacy
+---
+ chrome/browser/chrome_browser_interface_binders.cc | 2 ++
+ chrome/renderer/BUILD.gn                           | 1 +
+ chrome/renderer/DEPS                               | 1 +
+ chrome/renderer/chrome_content_renderer_client.cc  | 2 ++
+ 4 files changed, 6 insertions(+)
+
+diff --git a/chrome/browser/chrome_browser_interface_binders.cc b/chrome/browser/chrome_browser_interface_binders.cc
+index f82f177..b423569 100644
+--- a/chrome/browser/chrome_browser_interface_binders.cc
++++ b/chrome/browser/chrome_browser_interface_binders.cc
+@@ -64,6 +64,7 @@
+ #include "content/public/browser/web_contents.h"
+ #include "content/public/common/content_features.h"
+ #include "content/public/common/url_constants.h"
++#include "haze/browser/content_blocker/content_blocker_hooks.h"
+ #include "mojo/public/cpp/bindings/binder_map.h"
+ #include "mojo/public/cpp/bindings/pending_receiver.h"
+ #include "mojo/public/cpp/bindings/self_owned_receiver.h"
+@@ -440,6 +441,7 @@ void BindCredentialManager(
+ void PopulateChromeFrameBinders(
+     mojo::BinderMapWithContext<content::RenderFrameHost*>* map,
+     content::RenderFrameHost* render_frame_host) {
++  haze::content_blocker::PopulateFrameBinders(map);
+   map->Add<glic::mojom::WebClientHandler>(&glic::BindGlicWebClientHandler);
+   // Defense in depth: privileged capability interfaces are not even registered
+   // for a frame outside a privileged process, so a non-PWC frame cannot
+diff --git a/chrome/renderer/BUILD.gn b/chrome/renderer/BUILD.gn
+index 42cc977..7410778 100644
+--- a/chrome/renderer/BUILD.gn
++++ b/chrome/renderer/BUILD.gn
+@@ -129,6 +129,7 @@ static_library("renderer") {
+   deps = [
+     ":process_state",
+     "//base/allocator:buildflags",
++    "//haze/renderer/content_blocker",
+     "//build:chromeos_buildflags",
+     "//chrome:resources",
+     "//chrome:strings",
+diff --git a/chrome/renderer/DEPS b/chrome/renderer/DEPS
+index 4f95b49..1100289 100644
+--- a/chrome/renderer/DEPS
++++ b/chrome/renderer/DEPS
+@@ -1,5 +1,6 @@
+ include_rules = [
+   "+ash/webui/file_manager/url_constants.h",
++  "+haze/renderer/content_blocker/cosmetic_filter_agent.h",
+   "+chrome/grit",
+   "+chrome/services/speech/buildflags/buildflags.h",
+   "+components/actor/public",
+diff --git a/chrome/renderer/chrome_content_renderer_client.cc b/chrome/renderer/chrome_content_renderer_client.cc
+index d1b71b4..0beda2b 100644
+--- a/chrome/renderer/chrome_content_renderer_client.cc
++++ b/chrome/renderer/chrome_content_renderer_client.cc
+@@ -144,6 +144,7 @@
+ #include "content/public/renderer/worker_thread.h"
+ #include "extensions/buildflags/buildflags.h"
+ #include "extensions/renderer/extensions_renderer_api_provider.h"
++#include "haze/renderer/content_blocker/cosmetic_filter_agent.h"
+ #include "media/base/media_switches.h"
+ #include "media/media_buildflags.h"
+ #include "mojo/public/cpp/bindings/generic_pending_receiver.h"
+@@ -656,6 +657,7 @@ void ChromeContentRendererClient::RenderFrameCreated(
+   service_manager::BinderRegistry* registry = render_frame_observer->registry();
+ 
+   new prerender::NoStatePrefetchRenderFrameObserver(render_frame);
++  haze::content_blocker::CosmeticFilterAgent::MaybeCreate(render_frame);
+ 
+   auto content_settings_delegate =
+       std::make_unique<ChromeContentSettingsAgentDelegate>(render_frame);

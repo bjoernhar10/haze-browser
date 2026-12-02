@@ -8,9 +8,13 @@ source_set("content") {
   sources = [
     "blocking_url_loader_factory.cc",
     "blocking_url_loader_factory.h",
+    "cosmetic_filters_host.cc",
+    "cosmetic_filters_host.h",
   ]
   public_deps = [
+    "//content/public/browser",
     "//haze/components/content_blocker",
+    "//haze/components/content_blocker/mojom",
     "//mojo/public/cpp/bindings",
     "//services/network/public/cpp",
     "//services/network/public/mojom",

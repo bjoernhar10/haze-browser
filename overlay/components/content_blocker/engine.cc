@@ -66,6 +66,33 @@ std::unique_ptr<Engine> Engine::Create(
       new Engine(internal::build_engine(std::move(filter_set))));
 }
 
+namespace {
+
+rust::Vec<rust::String> ToRustVec(const std::vector<std::string>& strings) {
+  rust::Vec<rust::String> vec;
+  vec.reserve(strings.size());
+  for (const std::string& string : strings) {
+    vec.push_back(rust::String(string));
+  }
+  return vec;
+}
+
+std::vector<std::string> FromRustVec(const rust::Vec<rust::String>& strings) {
+  std::vector<std::string> vec;
+  vec.reserve(strings.size());
+  for (const rust::String& string : strings) {
+    vec.emplace_back(string);
+  }
+  return vec;
+}
+
+}  // namespace
+
+CosmeticResources::CosmeticResources() = default;
+CosmeticResources::CosmeticResources(CosmeticResources&&) = default;
+CosmeticResources& CosmeticResources::operator=(CosmeticResources&&) = default;
+CosmeticResources::~CosmeticResources() = default;
+
 Engine::Engine(rust::Box<internal::Engine> engine)
     : engine_(std::move(engine)) {}
 
@@ -104,6 +131,29 @@ MatchResult Engine::Match(const GURL& url,
     result.redirect_url = std::string(match.redirect);
   }
   return result;
+}
+
+CosmeticResources Engine::UrlCosmeticResources(const GURL& url) const {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  CosmeticResources resources;
+  if (!url.SchemeIsHTTPOrHTTPS()) {
+    return resources;
+  }
+  internal::CosmeticResources rust_resources =
+      engine_->url_cosmetic_resources(ToRustStr(url.spec()));
+  resources.hide_selectors = FromRustVec(rust_resources.hide_selectors);
+  resources.exceptions = FromRustVec(rust_resources.exceptions);
+  resources.generichide = rust_resources.generichide;
+  return resources;
+}
+
+std::vector<std::string> Engine::HiddenClassIdSelectors(
+    std::vector<std::string> classes,
+    std::vector<std::string> ids,
+    std::vector<std::string> exceptions) const {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  return FromRustVec(engine_->hidden_class_id_selectors(
+      ToRustVec(classes), ToRustVec(ids), ToRustVec(exceptions)));
 }
 
 }  // namespace haze::content_blocker

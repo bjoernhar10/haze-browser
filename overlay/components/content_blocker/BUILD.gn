@@ -8,6 +8,8 @@ source_set("content_blocker") {
   sources = [
     "engine.cc",
     "engine.h",
+    "hiding_css.cc",
+    "hiding_css.h",
     "list_config.cc",
     "list_config.h",
     "list_updater.cc",
@@ -73,6 +75,7 @@ source_set("unit_tests") {
   testonly = true
   sources = [
     "engine_unittest.cc",
+    "hiding_css_unittest.cc",
     "list_config_unittest.cc",
     "list_updater_unittest.cc",
     "shared_engine_unittest.cc",

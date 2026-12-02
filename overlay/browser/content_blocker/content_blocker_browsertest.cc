@@ -58,6 +58,27 @@ constexpr char kPage[] = R"(<!doctype html>
   window.done = Promise.all(loads).then(() => true);
 </script>)";
 
+// Element hiding: one element a rule for page.test hides, one a generic rule
+// hides, and one nothing hides. window.hidden resolves once both are hidden,
+// with the display of the third.
+constexpr char kCosmeticPage[] = R"(<!doctype html>
+<div class="sponsored" id="specific">specific</div>
+<div class="generic-ad" id="generic">generic</div>
+<div class="article" id="kept">kept</div>
+<script>
+  const display = (id) => getComputedStyle(document.getElementById(id)).display;
+  window.hidden = new Promise((resolve) => {
+    const check = () => {
+      if (display('specific') === 'none' && display('generic') === 'none') {
+        resolve(display('kept'));
+      } else {
+        requestAnimationFrame(check);
+      }
+    };
+    check();
+  });
+</script>)";
+
 constexpr char kWorker[] = R"(
 onmessage = (event) => fetch(event.data, {mode: 'no-cors'})
     .then(() => postMessage('loaded'), () => postMessage('blocked'));
@@ -67,7 +88,8 @@ class HazeContentBlockerBrowserTest : public PlatformBrowserTest {
  protected:
   void SetUpOnMainThread() override {
     PlatformBrowserTest::SetUpOnMainThread();
-    SetListsForTesting({"||ads.test^\n"});
+    SetListsForTesting(
+        {"||ads.test^\npage.test##.sponsored\n##.generic-ad\n"});
     host_resolver()->AddRule("*", "127.0.0.1");
     embedded_test_server()->RegisterRequestMonitor(base::BindRepeating(
         &HazeContentBlockerBrowserTest::Record, base::Unretained(this)));
@@ -111,6 +133,9 @@ class HazeContentBlockerBrowserTest : public PlatformBrowserTest {
     if (request.relative_url == "/page.html") {
       response->set_content_type("text/html");
       response->set_content(kPage);
+    } else if (request.relative_url == "/cosmetic.html") {
+      response->set_content_type("text/html");
+      response->set_content(kCosmeticPage);
     } else if (request.relative_url == "/worker.js") {
       response->set_content_type("text/javascript");
       response->set_content(kWorker);
@@ -164,6 +189,37 @@ IN_PROC_BROWSER_TEST_F(HazeContentBlockerBrowserTest,
           CONTENT_SETTING_ALLOW);
   LoadPage();
   EXPECT_FALSE(Received().contains("ads.test/image.png"));
+}
+
+IN_PROC_BROWSER_TEST_F(HazeContentBlockerBrowserTest,
+                       HidesElementsBySiteAndGenericRules) {
+  content::WebContents* web_contents =
+      chrome_test_utils::GetActiveWebContents(this);
+  ASSERT_TRUE(content::NavigateToURL(
+      web_contents,
+      embedded_test_server()->GetURL("page.test", "/cosmetic.html")));
+  EXPECT_EQ("block", content::EvalJs(web_contents, "window.hidden"));
+}
+
+IN_PROC_BROWSER_TEST_F(HazeContentBlockerBrowserTest,
+                       AnExceptionAlsoTurnsElementHidingOff) {
+  GURL url = embedded_test_server()->GetURL("page.test", "/cosmetic.html");
+  HostContentSettingsMapFactory::GetForProfile(
+      chrome_test_utils::GetProfile(this))
+      ->SetContentSettingDefaultScope(
+          url, url, ContentSettingsType::HAZE_CONTENT_BLOCKER,
+          CONTENT_SETTING_ALLOW);
+  content::WebContents* web_contents =
+      chrome_test_utils::GetActiveWebContents(this);
+  ASSERT_TRUE(content::NavigateToURL(web_contents, url));
+  // Give the renderer its specific and its generic answer.
+  ASSERT_TRUE(content::ExecJs(
+      web_contents,
+      "new Promise(r => setTimeout(r, 500))"));
+  EXPECT_EQ("block",
+            content::EvalJs(web_contents,
+                            "getComputedStyle(document.getElementById("
+                            "'specific')).display"));
 }
 
 }  // namespace

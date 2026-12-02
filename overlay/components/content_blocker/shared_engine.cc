@@ -31,6 +31,20 @@ class SharedEngine::Holder {
     return engine_ ? engine_->Match(url, source_url, type) : MatchResult();
   }
 
+  CosmeticResources GetCosmeticResources(const GURL& url) const {
+    return engine_ ? engine_->UrlCosmeticResources(url) : CosmeticResources();
+  }
+
+  std::vector<std::string> GetHiddenClassIdSelectors(
+      std::vector<std::string> classes,
+      std::vector<std::string> ids,
+      std::vector<std::string> exceptions) const {
+    return engine_ ? engine_->HiddenClassIdSelectors(std::move(classes),
+                                                     std::move(ids),
+                                                     std::move(exceptions))
+                   : std::vector<std::string>();
+  }
+
  private:
   std::unique_ptr<Engine> engine_;
 };
@@ -54,6 +68,23 @@ void SharedEngine::Match(const GURL& url,
                          MatchCallback callback) const {
   holder_.AsyncCall(&Holder::Match)
       .WithArgs(url, source_url, type)
+      .Then(std::move(callback));
+}
+
+void SharedEngine::GetCosmeticResources(const GURL& url,
+                                        CosmeticCallback callback) const {
+  holder_.AsyncCall(&Holder::GetCosmeticResources)
+      .WithArgs(url)
+      .Then(std::move(callback));
+}
+
+void SharedEngine::GetHiddenClassIdSelectors(
+    std::vector<std::string> classes,
+    std::vector<std::string> ids,
+    std::vector<std::string> exceptions,
+    SelectorsCallback callback) const {
+  holder_.AsyncCall(&Holder::GetHiddenClassIdSelectors)
+      .WithArgs(std::move(classes), std::move(ids), std::move(exceptions))
       .Then(std::move(callback));
 }
 
