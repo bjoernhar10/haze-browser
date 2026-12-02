@@ -166,7 +166,7 @@ index 0000000..6563264
 +}
 diff --git a/chrome/browser/resources/settings/haze_shields_page/shields_page.html.ts b/chrome/browser/resources/settings/haze_shields_page/shields_page.html.ts
 new file mode 100644
-index 0000000..2f45643
+index 0000000..dbcda1e
 --- /dev/null
 +++ b/chrome/browser/resources/settings/haze_shields_page/shields_page.html.ts
 @@ -0,0 +1,91 @@
@@ -249,7 +249,7 @@ index 0000000..2f45643
 +    <div class="cr-row">
 +      <div class="secondary">$i18n{hazeShieldsNoExceptions}</div>
 +    </div>
-+  ` : (this.state_?.exceptions || []).map(pattern => html`
++  ` : html`${(this.state_?.exceptions || []).map(pattern => html`
 +    <div class="cr-row">
 +      <div class="flex cr-padded-text url">${pattern}</div>
 +      <cr-icon-button class="icon-clear" title="$i18n{hazeShieldsRemove}"
@@ -257,7 +257,7 @@ index 0000000..2f45643
 +          @click="${this.onRemoveExceptionClick_}">
 +      </cr-icon-button>
 +    </div>
-+  `)}
++  `)}`}
 +</settings-section>
 +<!--_html_template_end_-->`;
 +}
